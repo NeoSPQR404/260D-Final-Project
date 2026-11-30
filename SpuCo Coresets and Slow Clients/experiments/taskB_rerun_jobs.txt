@@ -1,0 +1,4 @@
+--name "+random subset (slow)" --slow_policy random --log_grad 1 --seed 0
+--name "+strat. random (slow)" --slow_policy strat_random --log_grad 1 --seed 0
+--name "+random subset (slow)" --slow_policy random --seed 1
+--name "+strat. random (slow)" --slow_policy strat_random --seed 1

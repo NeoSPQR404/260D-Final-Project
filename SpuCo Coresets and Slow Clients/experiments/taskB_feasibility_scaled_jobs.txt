@@ -1,0 +1,8 @@
+--name "+random subset (slow), scaled" --slow_policy random --coreset_loss_scale 1 --log_grad 1 --seed 0
+--name "+GC-FL coreset (slow), scaled" --slow_policy gcfl --coreset_loss_scale 1 --log_grad 1 --seed 0
+--name "+EPIC subset (slow), scaled" --slow_policy epic --coreset_loss_scale 1 --log_grad 1 --seed 0
+--name "+fewer local steps (slow), scaled" --slow_policy fewer_steps --coreset_loss_scale 1 --log_grad 1 --seed 0
+--name "+random subset (slow), scaled" --slow_policy random --coreset_loss_scale 1 --log_grad 1 --seed 1
+--name "+GC-FL coreset (slow), scaled" --slow_policy gcfl --coreset_loss_scale 1 --log_grad 1 --seed 1
+--name "+EPIC subset (slow), scaled" --slow_policy epic --coreset_loss_scale 1 --log_grad 1 --seed 1
+--name "+fewer local steps (slow), scaled" --slow_policy fewer_steps --coreset_loss_scale 1 --log_grad 1 --seed 1
