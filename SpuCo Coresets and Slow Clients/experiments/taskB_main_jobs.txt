@@ -1,0 +1,28 @@
+# B2-B4 (corr 0.95, minority on slow clients 0-1, 5x slower, p = 0.2). Priority order.
+--name "+random subset (slow)" --slow_policy random --log_grad 1 --seed 0
+--name "+GC-FL coreset (slow)" --slow_policy gcfl --log_grad 1 --seed 0
+--name "+strat. random (slow)" --slow_policy strat_random --log_grad 1 --seed 0
+--name "+EPIC subset (slow)" --slow_policy epic --log_grad 1 --seed 0
+--name "+fewer local steps (slow)" --slow_policy fewer_steps --log_grad 1 --seed 0
+--name "+random subset (slow)" --slow_policy random --seed 1
+--name "+GC-FL coreset (slow)" --slow_policy gcfl --seed 1
+--name "+strat. random (slow)" --slow_policy strat_random --seed 1
+--name "+EPIC subset (slow)" --slow_policy epic --seed 1
+--name "+fewer local steps (slow)" --slow_policy fewer_steps --seed 1
+# teammate's rows (reference for "same WGA, less time")
+--name "+1/rate scaling" --server rate --seed 0
+--name "+group-weighted cache" --server cache --seed 0
+--name "+1/rate scaling" --server rate --seed 1
+--name "+group-weighted cache" --server cache --seed 1
+# CRAIG-style step scaling ablation (loss x n_k/m)
+--name "+GC-FL coreset (slow), scaled" --slow_policy gcfl --coreset_loss_scale 1 --seed 0
+--name "+strat. random (slow), scaled" --slow_policy strat_random --coreset_loss_scale 1 --seed 0
+--name "+fewer local steps (slow), scaled" --slow_policy fewer_steps --coreset_loss_scale 1 --seed 0
+--name "+GC-FL coreset (slow), scaled" --slow_policy gcfl --coreset_loss_scale 1 --seed 1
+--name "+strat. random (slow), scaled" --slow_policy strat_random --coreset_loss_scale 1 --seed 1
+--name "+fewer local steps (slow), scaled" --slow_policy fewer_steps --coreset_loss_scale 1 --seed 1
+# coreset + cache
+--name "+GC-FL coreset + cache" --slow_policy gcfl --server cache --seed 0
+--name "+strat. random + cache" --slow_policy strat_random --server cache --seed 0
+--name "+GC-FL coreset + cache" --slow_policy gcfl --server cache --seed 1
+--name "+strat. random + cache" --slow_policy strat_random --server cache --seed 1

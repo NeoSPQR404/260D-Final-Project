@@ -1,0 +1,13 @@
+--name "async+fedSPARE, slow=majority" --placement fast --seed 0
+--name "+random subset (slow)" --slow_policy random --log_grad 1 --seed 0
+--name "+GC-FL coreset (slow)" --slow_policy gcfl --log_grad 1 --seed 0
+--name "+EPIC subset (slow)" --slow_policy epic --log_grad 1 --seed 0
+--name "+fewer local steps (slow)" --slow_policy fewer_steps --log_grad 1 --seed 0
+--name "+CRAIG coreset (slow)" --slow_policy craig --log_grad 1 --seed 0
+--name "async+fedSPARE, slow=minority" --seed 1
+--name "async+fedSPARE, slow=majority" --placement fast --seed 1
+--name "+random subset (slow)" --slow_policy random --log_grad 1 --seed 1
+--name "+GC-FL coreset (slow)" --slow_policy gcfl --log_grad 1 --seed 1
+--name "+EPIC subset (slow)" --slow_policy epic --log_grad 1 --seed 1
+--name "+fewer local steps (slow)" --slow_policy fewer_steps --log_grad 1 --seed 1
+--name "+CRAIG coreset (slow)" --slow_policy craig --log_grad 1 --seed 1

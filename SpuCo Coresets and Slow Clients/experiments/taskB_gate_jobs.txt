@@ -1,0 +1,4 @@
+--name "async+fedSPARE, slow=majority" --placement fast --seed 0
+--name "async+fedSPARE, slow=minority" --seed 0
+--name "async+fedSPARE, slow=majority" --placement fast --seed 1
+--name "async+fedSPARE, slow=minority" --seed 1
