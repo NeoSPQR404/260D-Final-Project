@@ -743,6 +743,15 @@ def plot_class_group_output_pca(rows, path, models, colors):
             raise ValueError(f"{model_name} outputs have no finite PCA variance.")
         coordinates = centered @ right_vectors[:2].T
         explained = singular_values.square()[:2] / total_variance
+        checkpoints = {
+            (int(row["epoch"]), float(row["epoch_fraction"]))
+            for row in selected
+        }
+        if len(checkpoints) != 1:
+            raise ValueError(
+                f"{model_name} class-0 outputs come from more than one checkpoint."
+            )
+        epoch, epoch_fraction = next(iter(checkpoints))
         axis = axes[model_row][0]
         for group in groups:
             indices = [
@@ -757,7 +766,8 @@ def plot_class_group_output_pca(rows, path, models, colors):
                 label=f"{role} (color group {group}, n={len(indices)})",
             )
         axis.set_title(
-            f"{model_name.title()} class-0 outputs at epoch 1, 80%"
+            f"{model_name.title()} class-0 outputs, saved "
+            f"{epoch_fraction:.0%} of the way through epoch {epoch}"
         )
         axis.set_xlabel(f"First principal component ({float(explained[0]):.1%})")
         axis.set_ylabel(f"Second principal component ({float(explained[1]):.1%})")
