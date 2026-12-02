@@ -41,7 +41,7 @@ press N for speaker notes) or one PNG per slide in [`slides/png/`](slides/png).
    minority examples.
 3. **Fix:** give every SPARE-inferred cluster its own budget (a partition matroid). With 5% of the data at
    correlation 0.99, WGA matches full-data SPARE (3 seeds: stratified random 70.8, GC-FL 58.8, full SPARE 69.3;
-   random 5% gets 0.2; the PDF report still shows the earlier 2-seed numbers). Whether you then pick with facility location (GC-FL) or at random inside each cluster matters only when
+   random 5% gets 0.2). Whether you then pick with facility location (GC-FL) or at random inside each cluster matters only when
    the budget is very tight.
 
 **Task B** (`reports/taskB_extended_summary.pdf`). Correlation 0.95, 10 clients, all minority data on clients
