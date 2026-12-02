@@ -94,7 +94,7 @@ def taskA_heatmap():
 
 def taskA_wga(corr):
     A = jl("results/taskA/train.jsonl")
-    A = A[(A["corr"] == corr) & (A.protocol == "equal_step")]
+    A = A[(A["corr"] == corr) & (A.protocol == "equal_step") & (A.warmup == 1)]
     if len(A) == 0:
         return
     methods = [m for m in ["random+spare", "epic", "epic+spare", "craig+spare", "gcfl_equal", "strat_random_equal"]
@@ -195,7 +195,7 @@ if __name__ == "__main__":
 def slide_taskA_bar():
     """Slide 13 chart: WGA with 5% of the data at corr 0.99 (from results/taskA/train.jsonl + central refs)."""
     A = jl("results/taskA/train.jsonl")
-    A = A[(A["corr"] == 0.99) & (A.protocol == "equal_step") & (A.budget == 0.05)]
+    A = A[(A["corr"] == 0.99) & (A.protocol == "equal_step") & (A.budget == 0.05) & (A.warmup == 1)]
     R = jl("results/central_refs.jsonl")
     sp = R[(R["corr"] == 0.99) & (R.method == "spare") & (R.warmup == 1)].test_wga
     PURPLE, LIGHT, GREY = "#6c63b5", "#b9b4dc", "#7f7f8a"

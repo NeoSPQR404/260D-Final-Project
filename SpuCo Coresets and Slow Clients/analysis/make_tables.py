@@ -123,7 +123,7 @@ def taskA_train():
     A = jl("results/taskA/train.jsonl")
     R = jl("results/central_refs.jsonl")
     for corr in sorted(A["corr"].unique()):
-        x0 = A[(A["corr"] == corr) & (A.protocol == "equal_step")]
+        x0 = A[(A["corr"] == corr) & (A.protocol == "equal_step") & (A.warmup == 1)]  # 5-epoch rows are the impure-cluster ablation
         rows = []
         for ref, lab in [("erm", "ERM (full data)"), ("spare", "SPARE (full data)")]:
             r = R[(R["corr"] == corr) & (R.method == ref)]

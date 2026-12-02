@@ -38,7 +38,7 @@ E = jl("results/taskA/epic_filter.jsonl")
 E = E[E.tag == "main"]
 P = jl("results/taskA/purity.jsonl")
 A = jl("results/taskA/train.jsonl")
-A = A[A.protocol == "equal_step"]
+A = A[(A.protocol == "equal_step") & (A.warmup == 1)]  # main setting; 5-epoch warm-up rows are an ablation
 R = jl("results/central_refs.jsonl")
 B = jl("results/taskB/aligned.jsonl")
 
