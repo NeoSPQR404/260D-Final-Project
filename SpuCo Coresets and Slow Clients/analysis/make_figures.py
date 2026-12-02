@@ -190,3 +190,45 @@ def group_update_bar():
 
 if __name__ == "__main__":
     group_update_bar()
+
+
+def slide_taskA_bar():
+    """Slide 13 chart: WGA with 5% of the data at corr 0.99 (from results/taskA/train.jsonl + central refs)."""
+    A = jl("results/taskA/train.jsonl")
+    A = A[(A["corr"] == 0.99) & (A.protocol == "equal_step") & (A.budget == 0.05)]
+    R = jl("results/central_refs.jsonl")
+    sp = R[(R["corr"] == 0.99) & (R.method == "spare") & (R.warmup == 1)].test_wga
+    PURPLE, LIGHT, GREY = "#6c63b5", "#b9b4dc", "#7f7f8a"
+    rows = [("Full-data SPARE (100% of data)", sp, GREY),
+            ("Group budget + random picks", A[A.method == "strat_random_equal"].test_wga, PURPLE),
+            ("Group budget + GC-FL picks", A[A.method == "gcfl_equal"].test_wga, PURPLE),
+            ("CRAIG + SPARE weights", A[A.method == "craig+spare"].test_wga, LIGHT),
+            ("EPIC + SPARE weights", A[A.method == "epic+spare"].test_wga, LIGHT),
+            ("Random 5% + SPARE weights", A[A.method == "random+spare"].test_wga, LIGHT)]
+    fig, ax = plt.subplots(figsize=(6.4, 3.6))
+    n = len(rows)
+    for i, (lab, x, c) in enumerate(rows):
+        y = n - 1 - i
+        m = x.mean()
+        ax.barh(y, m, color=c, height=0.62, zorder=2)
+        sd = f" ± {x.std(ddof=1):.1f}" if len(x) > 1 else ""
+        ax.text(m + 1.5, y, f"{m:.1f}", va="center", fontsize=9.5, fontweight="bold", color=INK)
+        ax.text(m + 1.5 + 2.6 * len(f"{m:.1f}"), y, sd, va="center", fontsize=8, color=INK2)
+    ax.set_yticks(range(n))
+    ax.set_yticklabels([r[0] for r in rows][::-1], fontsize=9.5, color=INK)
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("Worst-group accuracy (%), mean ± std over 2 seeds", fontsize=9)
+    ax.grid(axis="y", visible=False)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=GREY, label="reference (all data)"),
+                       Patch(color=PURPLE, label="group-aware (ours)"),
+                       Patch(color=LIGHT, label="standard selection")],
+              loc="upper center", bbox_to_anchor=(0.42, -0.2), ncol=3, fontsize=8.5)
+    fig.savefig(f"{ROOT}/figures/slides/taskA_wga_5pct.png", dpi=300, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    print("wrote figures/slides/taskA_wga_5pct.png")
+
+
+if __name__ == "__main__":
+    os.makedirs(f"{ROOT}/figures/slides", exist_ok=True)
+    slide_taskA_bar()

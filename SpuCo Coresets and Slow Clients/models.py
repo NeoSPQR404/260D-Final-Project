@@ -23,3 +23,20 @@ class LeNet(nn.Module):
 
     def forward(self, x):
         return self.classifier(self.embed(x))
+
+
+class TinyNet(nn.Module):
+    """S2L-style small proxy (~1.2k params vs LeNet's ~62k): one strided conv + linear head."""
+
+    def __init__(self, num_classes=5, channel=3, width=4):
+        super().__init__()
+        self.conv = nn.Conv2d(channel, width, kernel_size=5, stride=2, padding=2)  # 28 -> 14
+        self.pool = nn.AvgPool2d(2)  # 14 -> 7
+        self.classifier = nn.Linear(width * 7 * 7, num_classes)
+        self.representation_dim = width * 7 * 7
+
+    def embed(self, x):
+        return self.pool(F.relu(self.conv(x))).flatten(1)
+
+    def forward(self, x):
+        return self.classifier(self.embed(x))

@@ -1,0 +1,12 @@
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping snap@1|p1 --arch lenet --seeds 0 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping snap@5|p1 --arch lenet --seeds 0 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|p1 --arch lenet --seeds 0 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|p1 --arch tiny --seeds 0 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping snap@1|p1 --arch lenet --seeds 1 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping snap@5|p1 --arch lenet --seeds 1 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|p1 --arch lenet --seeds 1 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|p1 --arch tiny --seeds 1 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping snap@1|p1 --arch lenet --seeds 2 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping snap@5|p1 --arch lenet --seeds 2 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|p1 --arch lenet --seeds 2 --tag e1
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|p1 --arch tiny --seeds 2 --tag e1
