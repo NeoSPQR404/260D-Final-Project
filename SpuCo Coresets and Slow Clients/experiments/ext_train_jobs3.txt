@@ -1,0 +1,15 @@
+--corr 0.95 --eta 0.05 --budgets 1.0 --methods full_spare --filters none oracle traj_gmm traj_persist --grouping snap@1|p1 --seeds 0 --tag e2p1
+--corr 0.95 --eta 0.05 --budgets 0.05 --methods strat_random_equal --filters none oracle --grouping snap@1|p1 --seeds 0 --tag e2p1
+--corr 0.95 --eta 0.05 --budgets 0.05 --methods strat_random_equal --filters traj_gmm traj_persist --grouping snap@1|p1 --seeds 0 --tag e2p1
+--corr 0.95 --eta 0.0 --budgets 1.0 --methods full_spare --filters none traj_gmm traj_persist --grouping snap@1|p1 --seeds 0 --tag e2p1
+--corr 0.95 --eta 0.05 --budgets 1.0 --methods full_spare --filters none oracle traj_gmm traj_persist --grouping snap@1|p1 --seeds 1 --tag e2p1
+--corr 0.95 --eta 0.05 --budgets 0.05 --methods strat_random_equal --filters none oracle --grouping snap@1|p1 --seeds 1 --tag e2p1
+--corr 0.95 --eta 0.05 --budgets 0.05 --methods strat_random_equal --filters traj_gmm traj_persist --grouping snap@1|p1 --seeds 1 --tag e2p1
+--corr 0.95 --eta 0.0 --budgets 1.0 --methods full_spare --filters none traj_gmm traj_persist --grouping snap@1|p1 --seeds 1 --tag e2p1
+--corr 0.95 --eta 0.05 --budgets 1.0 --methods full_spare --filters none oracle traj_gmm traj_persist --grouping snap@1|p1 --seeds 2 --tag e2p1
+--corr 0.95 --eta 0.05 --budgets 0.05 --methods strat_random_equal --filters none oracle --grouping snap@1|p1 --seeds 2 --tag e2p1
+--corr 0.95 --eta 0.05 --budgets 0.05 --methods strat_random_equal --filters traj_gmm traj_persist --grouping snap@1|p1 --seeds 2 --tag e2p1
+--corr 0.95 --eta 0.0 --budgets 1.0 --methods full_spare --filters none traj_gmm traj_persist --grouping snap@1|p1 --seeds 2 --tag e2p1
+--corr 0.95 --eta 0.0 --budgets 0.05 --methods strat_random_equal --filters none traj_gmm traj_persist --grouping snap@1|p1 --seeds 0 --tag e2p1
+--corr 0.95 --eta 0.0 --budgets 0.05 --methods strat_random_equal --filters none traj_gmm traj_persist --grouping snap@1|p1 --seeds 1 --tag e2p1
+--corr 0.95 --eta 0.0 --budgets 0.05 --methods strat_random_equal --filters none traj_gmm traj_persist --grouping snap@1|p1 --seeds 2 --tag e2p1

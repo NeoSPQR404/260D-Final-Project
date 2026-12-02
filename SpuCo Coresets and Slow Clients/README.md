@@ -4,12 +4,15 @@ Data selection (coresets) under spurious correlations, and a "give slow clients 
 asynchronous-FL project in [`../SpuCo Federated Learning`](../SpuCo%20Federated%20Learning).
 Everything in this folder is self-contained: it doesn't import or change the other folders.
 
-> **Status:** preliminary. 2 seeds per training row (3 for the selection diagnostics), one toy dataset (SpuCoMNIST).
+> **Status:** preliminary. 3 seeds for the key Task A rows and all follow-up experiments (2 for Task B), one toy dataset (SpuCoMNIST).
 > Every number in the reports is generated from the files in `results/`; none is typed by hand.
 
 **Start here:** [`reports/one_page.pdf`](reports/one_page.pdf) is a one-page, no-background summary.
-The longer write-ups are [`reports/taskA_summary.pdf`](reports/taskA_summary.pdf) and
-[`reports/taskB_extended_summary.pdf`](reports/taskB_extended_summary.pdf).
+The longer write-ups are [`reports/taskA_summary.pdf`](reports/taskA_summary.pdf),
+[`reports/taskB_extended_summary.pdf`](reports/taskB_extended_summary.pdf) and, for the follow-up experiments,
+[`reports/extensions_summary.pdf`](reports/extensions_summary.pdf).
+**Slides** for our part: [`slides/subset_selection_deck.html`](slides/subset_selection_deck.html) (open in a browser,
+press N for speaker notes) or one PNG per slide in [`slides/png/`](slides/png).
 
 ---
 
@@ -37,8 +40,8 @@ The longer write-ups are [`reports/taskA_summary.pdf`](reports/taskA_summary.pdf
 2. **EPIC** (drop isolated points as suspected poisons) *deletes* them: about 76% of what its filter removes are
    minority examples.
 3. **Fix:** give every SPARE-inferred cluster its own budget (a partition matroid). With 5% of the data at
-   correlation 0.99, WGA is close to full-data SPARE (stratified random 69.8, GC-FL 62.2, full SPARE 70.6; random 5%
-   gets 0.4). Whether you then pick with facility location (GC-FL) or at random inside each cluster matters only when
+   correlation 0.99, WGA matches full-data SPARE (3 seeds: stratified random 70.8, GC-FL 58.8, full SPARE 69.3;
+   random 5% gets 0.2; the PDF report still shows the earlier 2-seed numbers). Whether you then pick with facility location (GC-FL) or at random inside each cluster matters only when
    the budget is very tight.
 
 **Task B** (`reports/taskB_extended_summary.pdf`). Correlation 0.95, 10 clients, all minority data on clients
@@ -61,6 +64,19 @@ Full table with ρ_eff, update counts and selection cost: [`reports/tables/taskB
 * **But the simplest version wins.** Our coreset has to compute model outputs on all local data to choose its subset.
   That costs the slow clients time (67 updates instead of 93), so plain "fewer local steps" does better.
 * **EPIC-style selection hurts again:** it throws away minority mass on the client.
+
+**Follow-up experiments** (`reports/extensions_summary.pdf`, slide 5). Task A only works if SPARE finds the groups,
+so we tested what breaks label-free group inference (corr 0.95, 3 seeds):
+
+| Experiment | Finding |
+|---|---|
+| E1: when to cluster (S2L idea, lecture 11) | A 5-epoch snapshot finds only 20% of minority images; clustering the 0–5 epoch **trajectory** finds 99%. At a 2% budget the quota goes from 36.6 back to 80.8 WGA, matching the hand-tuned 1-epoch warm-up (79.0); a 48× smaller proxy model gives 75.0. |
+| E2: label noise (CRUST/EPIC, lecture 11) | A flipped label looks exactly like a minority image, so SPARE spends 41% of its weight on wrong labels and drops from 88.0 to 67.7 WGA. A loss-based noise filter deletes the whole minority (0 WGA); our filter (only inside SPARE's minority clusters, "never learned late in training") gets 78.7 (oracle 83.9). |
+| E3: data for pruning (lecture 12, with the pruning folder) | After pruning 90% of an ERM LeNet's weights, fine-tuning on a group-balanced 5% subset gives 80.4 WGA vs 72.3 for all data and 62.2 for a random 5%. SNIP scored on a random batch drops WGA to 14.6 before fine-tuning. |
+
+Caveat: E1/E2 fix SPARE's power to p = 1 (its default rule squares the weights of classes whose silhouette is below
+0.9, which made the trajectory results unstable), and E2's filter threshold was chosen on 2 seeds with the noise
+labels visible. Details and per-seed numbers are in the report.
 
 ## 3. How this relates to the `SpuCo Federated Learning` folder
 
@@ -89,6 +105,9 @@ flag for communication time (default 0 = compute-only timing).
 | `experiments/` | One script per experiment (see §6) and the job lists that were actually run. |
 | `analysis/` | `make_tables.py` → `reports/tables/*.md`; `make_figures.py` → `figures/`; `build_reports.py` fills the report templates in `reports/src/` and runs pandoc to make the PDFs. |
 | `results/` | Raw results, one JSON row per run with its full config (`*.jsonl`). |
+| `experiments/ext_*.py` | Follow-up experiments: `ext_common.py` (trajectories, grouping, label noise, noise filters), `ext_traj_purity.py` (group-inference diagnostics), `ext_train.py` (E1/E2 training), `ext_prune.py` (E3). Job lists `ext_train_jobs*.txt`, runner `run_ext_jobs.sh`. |
+| `analysis/ext_analysis.py`, `analysis/build_ext_report.py` | Tables/figures/numbers for the follow-ups → `reports/extensions_summary.pdf`. |
+| `slides/` | Slide deck for our part: `analysis/make_html_deck.py` fills `slides/src/subset_deck.template.html` with numbers from `results/`; `slides/png/` has one image per slide. |
 | `figures/`, `reports/` | Generated figures, tables and reports (do not edit the generated `.md`; edit `reports/src/`). |
 
 ## 5. Setup
@@ -134,6 +153,16 @@ python experiments/run_jobs.py experiments/taskB_main_jobs.txt 5 main     # all 
 # Tables, figures, reports
 python analysis/make_tables.py && python analysis/make_figures.py
 python analysis/build_reports.py A B G     # G = reports/one_page.pdf
+
+# Follow-up experiments (E1-E3)
+for c in "0.95 0.0" "0.95 0.02" "0.95 0.05" "0.99 0.0" "0.99 0.01"; do set -- ${=c}   # zsh word split
+  python experiments/ext_traj_purity.py --corr $1 --eta $2; done          # group-inference diagnostics
+experiments/run_ext_jobs.sh experiments/ext_train_jobs.txt 4 ext_train.py   # E1/E2 training (default SPARE power)
+experiments/run_ext_jobs.sh experiments/ext_train_jobs2.txt 4 ext_train.py  # E1 with p = 1
+experiments/run_ext_jobs.sh experiments/ext_train_jobs3.txt 5 ext_train.py  # E2 with p = 1
+python experiments/ext_prune.py --seeds 0 --sparsities 0.8 0.9 0.95 --ft_epochs 1   # E3, one process per seed
+python analysis/ext_analysis.py && python analysis/build_ext_report.py
+python analysis/make_html_deck.py          # slides/subset_selection_deck.html
 ```
 
 Useful `taskB_run.py` flags: `--placement fast` (slow clients hold only majority data), `--server plain|rate|cache`,
@@ -159,6 +188,6 @@ time per round), `--clock epochs|samples`, `--log_grad 1`.
 
 ## 8. Limitations
 
-Toy dataset with a very easy shortcut; 2 seeds; small validation minority groups (noisy model selection);
+Toy dataset with a very easy shortcut; 2–3 seeds; small validation minority groups (noisy model selection);
 compute-only timing; everything depends on SPARE recovering the groups cleanly (with a 2–5 epoch warm-up, the
 minority recall of the inferred clusters drops to 63% and 24%).
