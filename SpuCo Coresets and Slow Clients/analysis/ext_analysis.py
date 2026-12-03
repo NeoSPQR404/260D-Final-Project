@@ -159,7 +159,7 @@ def train_tables():
             rows.append({"Group inference": lab, "Method": MLAB[m], "seeds": len(q), "WGA (%)": ms(q.test_wga),
                          "Avg acc. (%)": ms(q.test_avg_acc), "# minority kept": ms(q.n_minority_sel, 0)})
             NUM[f"e1_{g}_{a}_{m}"] = float(q.test_wga.mean())
-            NUM[f"e1sd_{g}_{a}_{m}"] = float(q.test_wga.std(ddof=1)) if len(q) > 1 else 0.0
+            NUM[f"e1_{g}_{a}_{m}_sd"] = float(q.test_wga.std(ddof=1)) if len(q) > 1 else 0.0
     if rows:
         write("ext_e1_train", "Corr 0.95, 2% budget, equal-step protocol (SGD steps of 20 full-data epochs), test "
               "metrics at the best-validation-WGA checkpoint.\n\n" + md(pd.DataFrame(rows)))
@@ -287,7 +287,7 @@ def prune():
                         NUM[f"prune_{base}_{sp}_{sc}_{ft}_n"] = int(len(q))
                 rows.append(r)
         n = q0.seed.nunique()
-        write(f"ext_prune_{base}", f"Test WGA (%) after global unstructured pruning of a {base.upper()}-trained LeNet "
+        write(f"ext_prune_{base}", f"Test WGA (%) after global unstructured pruning of {'an' if base == 'erm' else 'a'} {base.upper()}-trained LeNet "
               f"(corr 0.95; dense WGA {ms(dense.dense_test_wga)}), then fine-tuning with the mask fixed for "
               f"one full-data epoch of SGD steps (best-validation-WGA checkpoint); {n} seed(s).\n\n" + md(pd.DataFrame(rows)))
     # per-seed view at 90% sparsity (seed 2's SPARE clusters are impure -> all SPARE-weighted pipelines fail)
@@ -332,13 +332,16 @@ def prune():
         for j, sc in enumerate(SCLAB):
             xs, ys = [], []
             for i, ft in enumerate(fts):
-                q = R[(R.base == base) & (R.sparsity == 0.9) & (R.score == sc) & (R.ft == ft) & (R.seed != 2)]
-                xs.append(i + (j - 1) * 0.27)
+                q = R[(R.base == base) & (R.sparsity == 0.9) & (R.score == sc) & (R.ft == ft)]  # all seeds
+                x = i + (j - 1) * 0.27
+                xs.append(x)
                 ys.append(q.test_wga.mean())
+                for s_, v in zip(q.seed, q.test_wga):  # per-seed dots; seed 2 (impure clusters) hollow
+                    ax.scatter(x, v, s=14, zorder=3, facecolor="none" if s_ == 2 else INK, edgecolor=INK, linewidth=0.8)
             ax.bar(xs, ys, 0.25, color=C[j], label=SCLAB[sc], edgecolor="white", linewidth=1)
         ax.set_xticks(range(len(fts)))
         ax.set_xticklabels(["none", "full", "random\n5%", "balanced\n5%", "full +\nSPARE"], fontsize=8.5)
-        ax.set_title(f"{base.upper()}-trained, 90% sparsity (seeds 0–1)", color=INK, fontsize=10)
+        ax.set_title(f"{base.upper()}-trained, 90% sparsity ({R.seed.nunique()} seeds)", color=INK, fontsize=10)
         ax.set_ylim(0, 100)
     axes[0].set_ylabel("test WGA after fine-tuning (%)")
     axes[0].legend(fontsize=7.5, loc="upper left")

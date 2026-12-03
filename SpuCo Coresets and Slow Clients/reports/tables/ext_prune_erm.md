@@ -1,4 +1,4 @@
-Test WGA (%) after global unstructured pruning of a ERM-trained LeNet (corr 0.95; dense WGA 67.9 ± 10.0), then fine-tuning with the mask fixed for one full-data epoch of SGD steps (best-validation-WGA checkpoint); 3 seed(s).
+Test WGA (%) after global unstructured pruning of an ERM-trained LeNet (corr 0.95; dense WGA 67.9 ± 10.0), then fine-tuning with the mask fixed for one full-data epoch of SGD steps (best-validation-WGA checkpoint); 3 seed(s).
 
 | Sparsity | Score | no fine-tuning | full data | full data + SPARE | random 5% | group-balanced 5% [ours] |
 |---|---|---|---|---|---|---|

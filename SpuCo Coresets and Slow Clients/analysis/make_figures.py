@@ -164,10 +164,13 @@ def group_update_bar():
             ("Less work: our coreset (GC-FL)", "+GC-FL coreset (slow)", "work"),
             ("Less work: simply fewer local steps", "+fewer local steps (slow), scaled", "work")]
     col = {"none": "#ec4647", "server": "#9aa4b2", "work": "#257de0"}
-    ctl = B[B.name == "async+fedSPARE, slow=majority"].test_wga.mean()
+    def late(n):  # mean test WGA over t >= 55 per seed (no model selection; async runs oscillate)
+        return pd.Series([np.mean([h["test_wga"] for h in hh if h["t"] >= 55 - 1e-9]) for hh in B[B.name == n].history])
+
+    ctl = late("async+fedSPARE, slow=majority").mean()
     fig, ax = plt.subplots(figsize=(6.6, 2.3))
     for i, (lab, n, kind) in enumerate(rows):
-        x = B[B.name == n].test_wga
+        x = late(n)
         ax.barh(i, x.mean(), color=col[kind], height=0.62)
         import matplotlib.patheffects as pe
         ax.text(x.mean() + 1.2, i, f"{x.mean():.0f}%", va="center", fontsize=8, color=INK,
@@ -179,7 +182,8 @@ def group_update_bar():
     ax.set_yticklabels([r[0] for r in rows], fontsize=8.5)
     ax.set_xlim(0, 100)
     ax.set_ylim(-0.6, len(rows) - 0.1)
-    ax.set_xlabel("Worst-group accuracy (%)  · mean of 2 seeds", fontsize=8.5)
+    ax.set_xlabel("Test worst-group accuracy (%), mean over t ≥ 55 (no model selection) · mean of 2 seeds",
+                  fontsize=8.5)
     ax.grid(axis="y", visible=False)
     from matplotlib.patches import Patch
     ax.legend(handles=[Patch(color=col["server"], label="fix on the server"),

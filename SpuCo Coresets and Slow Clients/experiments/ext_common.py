@@ -264,9 +264,15 @@ def noise_filter(name, D, ctx, traj, corr, seed, eta, spec):
             loss = traj["loss"][w].numpy().mean(0)
             flag = gmm_noise_mask(loss, ctx["y"], seed, restrict=M)
         else:
-            s = ctx["s"]
-            pc = traj["probs"][w].float().numpy()[:, np.arange(len(s)), s].min(0)
-            flag = M & (pc > 0.8)
+            # Label-free persistence: flag if ONE class other than the observed label keeps probability > 0.8
+            # at every checkpoint of the window. Uses only observed labels and model outputs -- no colour /
+            # group label. (An earlier version used the true colour ctx["s"]; that was a group-label leak and
+            # also flagged well-learned s == y examples in impure minority clusters. Rows produced with it are
+            # in results/ext/train_superseded.jsonl.)
+            y = ctx["y"]
+            pmin = traj["probs"][w].float().numpy().min(0)  # (N, C): min prob of each class over the window
+            pmin[np.arange(len(y)), y] = -1.0  # exclude the observed label
+            flag = M & (pmin.max(1) > 0.8)
         return ~flag, {"filter_time_s": 0.0, "n_candidates": int(M.sum())}
     if name == "gmm_erm":  # loss of the plain-ERM trajectory, mean over epochs (0,3]
         w = _window(traj, 0, 3)

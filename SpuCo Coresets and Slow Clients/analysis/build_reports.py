@@ -71,8 +71,10 @@ def handle(m):
         x = D[(D.method == "craig") & (D.budget == float(args[0]))][args[1]]
         return fmt(x, "mean", 1, 2 if "rank" in args[1] else 1)
     if kind == "purity":
-        x = P[P.tag == args[0]][args[1]]
-        return fmt(x, "mean", 100)
+        x = P[P.tag == args[0]].drop_duplicates("seed", keep="last")[args[1]]
+        return fmt(x, args[2] if len(args) > 2 else "mean", 100)
+    if kind == "nP":  # number of seeds behind a purity tag
+        return str(int(P[P.tag == args[0]].seed.nunique()))
     if kind == "trainA":
         c, meth, b, col = float(args[0]), args[1], float(args[2]), args[3]
         x = A[(A["corr"] == c) & (A.method == meth) & (A.budget == b)][col]
@@ -88,6 +90,16 @@ def handle(m):
             x = pd.Series([next((h["test_wga"] for h in hh if abs(h["t"] - 50) < 1e-6), None)
                            for hh in B[B.name == args[0]].history])
             return fmt(x, args[2] if len(args) > 2 else "pm")
+        if args[1] == "test_wga_late":  # mean test WGA over t >= 55 (no model selection)
+            x = pd.Series([np.mean([h["test_wga"] for h in hh if h["t"] >= 55 - 1e-9])
+                           for hh in B[B.name == args[0]].history])
+            return fmt(x, args[2] if len(args) > 2 else "pm")
+        if args[1] == "test_wga_final":  # test WGA at the horizon (no model selection)
+            x = pd.Series([hh[-1]["test_wga"] for hh in B[B.name == args[0]].history])
+            return fmt(x, args[2] if len(args) > 2 else "pm")
+        if args[1] == "first80":  # first eval time with test WGA >= 80, per seed
+            ts = [next((h["t"] for h in hh if h["test_wga"] >= 80), None) for hh in B[B.name == args[0]].history]
+            return " and ".join("never" if t is None else f"{t:.0f}" for t in ts)
         x = B[B.name == args[0]][args[1]]
         mode = args[2] if len(args) > 2 else "pm"
         if mode == "x100":
@@ -104,6 +116,9 @@ def handle(m):
             ks = sc if args[1] == "slow" else [k for k in range(len(u)) if k not in sc]
             vals.append(np.mean([u[k] for k in ks]))
         return f"{np.mean(vals):.0f}"
+    if kind == "Bpur":  # federated-SPARE cluster purity over all Task B runs: Bpur:min|max (x100)
+        v = [r.get("purity") for r in B.spare_info if isinstance(r, dict) and r.get("purity") is not None]
+        return f"{(min(v) if args[0] == 'min' else max(v)) * 100:.1f}"
     if kind == "nB":
         return str(int((B.name == args[0]).sum()))
     if kind == "nA":

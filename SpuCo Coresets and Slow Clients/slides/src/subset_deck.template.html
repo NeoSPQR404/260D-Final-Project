@@ -174,7 +174,7 @@ Three hypotheses: H1 about CRAIG, H2 about EPIC, H3 that the quota fixes it.</as
  <div class="ft"><span><b>2/6</b> · Group labels are used only for model selection, the diagnostics and the oracle.</span></div>
  <aside>Steps 1, 2 and 5 are SPARE; steps 3 and 4 are new.
 Why equal allocation: proportional quotas would reproduce the bias; equal lets the tiny minority cells keep almost all their images.
-Why a 1-epoch warm-up: then the clusters are pure; longer warm-ups merge the minority into majority clusters (slide 4).
+Why a 1-epoch warm-up: then the clusters are nearly pure (one seed's class falls below SPARE's silhouette threshold); longer warm-ups merge the minority into majority clusters (slide 4).
 Why equal SGD steps: with a fixed number of epochs a 5% subset gets 20× fewer updates and we would be measuring undertraining.
 If asked about guarantees: facility location is monotone submodular and the quota is a partition matroid; each cell is optimized separately, so greedy gives 1 − 1/e per cell.</aside>
 </section>
@@ -223,7 +223,7 @@ Honest part of H3: GC-FL and the oracle (which also uses facility location) scor
     <h2>What we learned</h2>
     <p style="font-size:18px;margin-bottom:10px"><b>How we pick matters little.</b> With 2% of the data the quota can no longer keep every minority image; facility location then edges out random picks and matches the true-group oracle, but only by a few points.</p>
     <p style="font-size:18px;margin-bottom:10px"><b>Wrong groups matter a lot.</b> Warm up for 5 epochs instead of 1 and SPARE merges most minority images into majority clusters; the same quota falls from about 80 to about 35. The quota only protects the groups it can see.</p>
-    <p class="sm" style="margin:0">Same lesson in async FL (Neo's simulator): giving slow clients less work beat our coreset, because selecting a coreset costs the slow clients time.</p>
+    <p class="sm" style="margin:0">Same lesson in async FL (our reimplementation of Neo's setup): giving slow clients less work beat our coreset, because selecting a coreset costs the slow clients time.</p>
    </div>
   </div>
  </div>
@@ -231,7 +231,7 @@ Honest part of H3: GC-FL and the oracle (which also uses facility location) scor
  <div class="ft"><span><b>4/6</b> · Limitations: one synthetic dataset; 2–3 seeds; validation minority groups have 3–30 images, so model selection is noisy.</span></div>
  <aside>Top left: with a 2% budget the quota can no longer keep every minority image, so which ones you keep matters. Facility location now edges out random picks and matches the oracle, but the gain is small.
 Bottom left: the real risk. With a 5-epoch warm-up, SPARE's clusters merge most minority images into majority clusters, and the same quota drops from about 80 to about 35 WGA. The quota protects the inferred cells; if a group hides inside a majority cluster, nothing protects it.
-FL one-liner: we also tried the quota as a coreset on slow federated clients. Cutting their work fixes the async problem, but the cheapest version (fewer local steps) wins, because selecting a coreset needs a forward pass that eats about half the slow clients' time. EPIC-style subsets were again worst.
+FL one-liner: we also tried the quota as a coreset on slow federated clients. Cutting their work fixes the async problem, but the cheapest version (fewer local steps) wins, because selecting a coreset needs forward passes that eat about a quarter of each slow client's time. EPIC-style subsets were again worst.
 This sets up the next slide: if group inference is the weak link, what breaks it and can we fix it?
 Likely questions:
 • Why corr 0.99? With our learning rate, full-data ERM is already fairly robust at 0.95; at 0.99 it gets 0 WGA.
@@ -272,7 +272,7 @@ Likely questions:
  <aside>These are follow-ups to slide 4's main risk: getting the groups right.
 E1: SPARE clusters one snapshot. Too late and the model has learned the digit shape, minority outputs merge into majority clusters. Following S2L from lecture 11, we cluster the whole early trajectory instead. It keeps the early colour-driven phase, so recall stays near 100% and WGA matches the hand-tuned 1-epoch warm-up. A TinyNet proxy with 1.3k parameters works too.
 Caveat to say out loud: with SPARE's default weighting rule the trajectory looked unstable, because lower silhouettes switch some classes to squared upweighting. Fixing p = 1 removes that confound.
-E2: a majority image with a flipped label still has its original colour, so it sits in a "label ≠ colour" cell exactly like a minority image. With 5% noise SPARE drops from 88 to 68, below plain ERM. DivideMix-style loss filtering deletes the whole minority. Our rule only looks inside minority clusters and removes images ERM keeps predicting as their colour class late in training; true minority images get learned late, noise never does.
+E2: a majority image with a flipped label still has its original colour, so it sits in a "label ≠ colour" cell exactly like a minority image. With 5% noise SPARE drops from 88 to 68, about the level of plain ERM. DivideMix-style loss filtering deletes the whole minority. Our rule only looks inside minority clusters and removes images that ERM keeps predicting as one single class other than their label throughout epochs 2–5 (no colour or group labels used); true minority images get learned late, noise never does.
 E3: with the pruning part. SNIP scores weights on a batch of data and a random batch is 95% majority, so it keeps the colour pathway. But the bigger lever is fine-tuning: a group-balanced 5% subset recovers more than all the data without reweighting. Seed 2's low dot comes from impure SPARE clusters again.</aside>
 </section>
 <!-- ================================================================ 6. summary + next -->

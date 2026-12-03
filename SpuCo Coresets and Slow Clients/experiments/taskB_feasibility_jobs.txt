@@ -1,3 +1,6 @@
+# FEASIBILITY ROUND ONLY (simulator v1, commit 9a1fcd3, corr 0.99, horizon 25) -> results/taskB/feasibility.jsonl.
+# Do NOT run with the current code: taskB_run.py now uses simulator v2 and writes to results/taskB/aligned.jsonl by default.
+# To reproduce: git checkout 9a1fcd3, then python experiments/run_jobs.py <this file> 4 B.
 --name "async+fedSPARE, slow=majority" --placement fast --seed 0
 --name "+random subset (slow)" --slow_policy random --log_grad 1 --seed 0
 --name "+GC-FL coreset (slow)" --slow_policy gcfl --log_grad 1 --seed 0

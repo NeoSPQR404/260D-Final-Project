@@ -28,7 +28,9 @@ def handle(m):
     if kind == "n0":
         return f"{v:.0f}"
     if kind == "pm":
-        return f"{v:.1f} ± {NUM.get(key + '_sd', 0.0):.1f}"
+        if key + "_sd" not in NUM:  # never print a silent "± 0.0"
+            raise KeyError(f"missing std {key}_sd")
+        return f"{v:.1f} ± {NUM[key + '_sd']:.1f}"
     raise ValueError(kind)
 
 

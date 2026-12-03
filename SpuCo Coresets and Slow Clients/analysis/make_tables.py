@@ -110,9 +110,27 @@ def taskA_diag():
                      "Minority medoids that are singletons (%)": ms(x.frac_minority_singletons, scale=100)})
     write("taskA_craig_order", "Normalised greedy rank: 0 = picked first, 1 = picked last.\n\n" + md(pd.DataFrame(rows)))
 
+    # diagnostics at the 1-epoch warm-up used by the training runs
+    d1 = jl("results/taskA/diagnostics.jsonl")
+    d1 = d1[d1.tag == "warmup1"].drop_duplicates(["seed", "method", "budget"], keep="last")
+    rows = []
+    for m in ["random+spare", "craig+spare", "epic", "strat_random_equal", "gcfl_equal", "oracle_gcfl"]:
+        for b in [0.05, 0.1]:
+            x = d1[(d1.method == m) & (d1.budget == b)]
+            if len(x) == 0:
+                continue
+            rows.append({"Method": NAMES_A[m], "Budget": f"{int(b * 100)}%", "seeds": len(x),
+                         "Minority kept (%)": ms(x.minority_kept_frac, scale=100),
+                         "Minority mass, training weights (%)": ms(x.minority_mass_weights, scale=100),
+                         "Empty groups (/25)": ms(x.empty_groups)})
+    if rows:
+        write("taskA_diagnostics_w1", "Corr 0.95, 1-epoch warm-up (the setting used for the training runs).\n\n"
+              + md(pd.DataFrame(rows)))
+
     p = jl("results/taskA/purity.jsonl")
     rows = []
     for t, x in p.groupby("tag", sort=False):
+        x = x.drop_duplicates("seed", keep="last")
         rows.append({"setting": t, "seeds": len(x), "purity (%)": ms(x.purity, scale=100),
                      "minority recall (%)": ms(x.minority_recall, scale=100),
                      "k per class": "; ".join(str(k) for k in x.k_per_class)})
@@ -132,22 +150,35 @@ def taskA_train():
             if len(r):
                 rows.append({"Method": lab, "Budget": "100%", "seeds": len(r), "WGA (%)": ms(r.test_wga),
                              "Minority acc. (%)": ms(r.test_min_acc), "Avg acc. (%)": ms(r.test_avg_acc),
-                             "# minority examples kept": "all"})
+                             "Final-epoch WGA (%)": ms(r.final_test_wga), "# minority examples kept": "all"})
         for b in sorted(x0.budget.unique()):
-            for m in ["random+spare", "craig+spare", "epic", "epic+spare", "strat_random_equal", "gcfl_equal"]:
+            for m in ["random+spare", "craig+spare", "epic", "epic+spare", "strat_random_equal", "gcfl_equal",
+                      "oracle_gcfl"]:
                 x = x0[(x0.method == m) & (x0.budget == b)]
                 if len(x) == 0:
                     continue
                 rows.append({"Method": NAMES_A[m], "Budget": f"{int(b * 100)}%", "seeds": len(x),
                              "WGA (%)": ms(x.test_wga), "Minority acc. (%)": ms(x.test_min_acc),
-                             "Avg acc. (%)": ms(x.test_avg_acc),
+                             "Avg acc. (%)": ms(x.test_avg_acc), "Final-epoch WGA (%)": ms(x.final_test_wga),
                              "# minority examples kept": ms(x.n_minority_sel, 0)})
         write(f"taskA_train_c{corr}", f"Corr {corr}; equal-step protocol (every run takes the SGD steps of 20 "
-              f"full-data epochs); 1-epoch warm-up; test metrics at the best-validation-WGA checkpoint.\n\n"
+              f"full-data epochs); 1-epoch warm-up; test metrics at the best-validation-WGA checkpoint (ties go to the "
+              f"earliest checkpoint); final-epoch WGA uses no model selection.\n\n"
               + md(pd.DataFrame(rows)))
 
 
 # ---------------------------------------------------------------- Task B
+def late_wga(hist, t0=55):
+    """Mean test WGA over the second half of the horizon (no model selection): robust to the oscillation that a
+    best-of-20 validation checkpoint hides."""
+    return float(np.mean([h["test_wga"] for h in hist if h["t"] >= t0 - 1e-9]))
+
+
+def first_t(hist, thr=80):
+    t = next((h["t"] for h in hist if h["test_wga"] >= thr), None)
+    return "–" if t is None else f"{t:.0f}"
+
+
 def taskB(out="aligned"):
     B = jl(f"results/taskB/{out}.jsonl")
     if len(B) == 0:
@@ -171,14 +202,15 @@ def taskB(out="aligned"):
              "Minority acc. (%)": ms(x.test_min_acc),
              "ρ_eff (raw)": f"{x.rho_eff_raw.mean():.3f}", "ρ_eff (weighted)": f"{x.rho_eff_weighted.mean():.3f}",
              "u_k slow / fast": f"{sl[0]} / {fa}",
-             "Test WGA at t=50 (%)": ms([next((h["test_wga"] for h in hh if abs(h["t"] - 50) < 1e-6), None)
-                                          for hh in x.history]),
-             "Time to best val WGA": ms(x.time_to_best, 0),
-             "Selection time (units)": f"{x.selection_time_units.mean():.1f}"}
+             "Final test WGA (%)": ms([hh[-1]["test_wga"] for hh in x.history]),
+             "Mean test WGA, t ≥ 55 (%)": ms([late_wga(hh) for hh in x.history]),
+             "First t with test WGA ≥ 80": " / ".join(first_t(hh) for hh in x.history),
+             "Selection time, total over slow clients (units)": f"{x.selection_time_units.mean():.1f}"}
         rows.append(r)
     write(f"taskB_{out}", "Our reimplementation (simulator v2, teammate protocol); corr 0.95; 10 clients; all "
           "minority data on clients 0–1; slow clients 5× slower; time unit = one fast local epoch; horizon 100; "
-          "test metrics at the best-validation-WGA checkpoint (ties go to the latest checkpoint).\n\n" + md(pd.DataFrame(rows)))
+          "WGA / minority acc. at the best-validation-WGA checkpoint (ties go to the latest checkpoint); final and "
+          "mean-over-t ≥ 55 test WGA use no model selection; first time test WGA ≥ 80 is given per seed (– = never).\n\n" + md(pd.DataFrame(rows)))
     if "grad_cos_update_dir" in B:
         g = B[B.grad_cos_update_dir.notna()]
         rows = []

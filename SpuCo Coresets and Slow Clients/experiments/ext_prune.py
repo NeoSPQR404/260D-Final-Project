@@ -1,14 +1,17 @@
 """E3: data selection for pruning (lecture 12 x lecture 11).
 
-1. Dense LeNet trained for 20 epochs on full data with ERM or SPARE (state at best val WGA).
+1. Dense LeNet trained for 20 epochs on full data with ERM or SPARE (FINAL weights are pruned; SPARE uses its
+   default power rule, p = 2 below silhouette 0.9).
 2. Global unstructured pruning of conv/linear weights at sparsity s by
      magnitude |theta|                         (data-free)
      snip_random   |theta * dL/dtheta| on a random 1024-example calibration batch
      snip_balanced same, calibration batch stratified equally over SPARE-inferred clusters (label-free)
-3. Fine-tuning with the mask fixed, equal SGD steps (2 full-data epochs), on
-     none | full (uniform) | full_spare | rand5 (uniform random 5%) | strat5 (stratified-equal 5% + SPARE weights)
+3. Fine-tuning with the mask fixed, equal SGD steps (--ft_epochs full-data epochs; reported runs: 1), on
+     none | full (uniform) | full_spare | rand5 (class-stratified random 5%) | strat5 (stratified-equal 5% + SPARE weights)
 Metrics: test WGA/avg right after pruning and after fine-tuning (best val WGA over FT evals, and final).
 Output: results/ext/prune.jsonl
+Reported run (one process per seed): python experiments/ext_prune.py --seeds S   (S = 0, 1, 2; defaults below)
+results/ext/prune_ft2ep_partial.jsonl is an abandoned earlier grid (--ft_epochs 2, partial) and is not used.
 """
 import argparse
 import copy
@@ -26,10 +29,10 @@ p = argparse.ArgumentParser()
 p.add_argument("--corr", type=float, default=0.95)
 p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
 p.add_argument("--bases", nargs="+", default=["erm", "spare"])
-p.add_argument("--sparsities", type=float, nargs="+", default=[0.5, 0.8, 0.9, 0.95, 0.98])
+p.add_argument("--sparsities", type=float, nargs="+", default=[0.8, 0.9, 0.95])  # reported grid
 p.add_argument("--scores", nargs="+", default=["magnitude", "snip_random", "snip_balanced"])
 p.add_argument("--fts", nargs="+", default=["none", "full", "full_spare", "rand5", "strat5"])
-p.add_argument("--ft_epochs", type=float, default=2.0)
+p.add_argument("--ft_epochs", type=float, default=1.0)  # reported runs: 1 epoch (750 steps)
 p.add_argument("--calib", type=int, default=1024)
 p.add_argument("--out", default=f"{ROOT}/results/ext/prune.jsonl")
 a = p.parse_args()

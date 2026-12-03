@@ -11,14 +11,14 @@ subtitle: "CS 260D project · one-page update for the group · preliminary (2–
 - **EPIC** (a filter that removes "odd" points as suspected bad data) deletes them: 76.0% of what it removes are minority examples, though they are only 5% of the data.
 - **Our fix:** give each SPARE-found group its own quota. With 5% of the data, WGA is 70.8% with quota + random picks, matching training on all data with SPARE (69.3%), and 58.8% with quota + smart picks ("GC-FL"); random 5% gets 0.2%.
 
-**Task B: our teammate's project, plus our idea.** In *federated learning*, many devices train one model together without sharing data; in the *asynchronous* version, fast devices report more often. Our teammate showed that if the rare examples live on slow devices, the server barely hears them: WGA falls from 90.4% to 1.4%. His fixes work on the server (amplify slow devices, or remember their last answer). **Our idea:** give slow devices *less work per round* so they report as often as everyone else.
+**Task B: our teammate's project, plus our idea.** In *federated learning*, many devices train one model together without sharing data; in the *asynchronous* version, fast devices report more often. Our teammate showed that if the rare examples live on slow devices, the server barely hears them; in our reimplementation of his setup, WGA falls from 90.4% to 1.4%. His fixes work on the server (amplify slow devices, or remember their last answer). **Our idea:** give slow devices *less work per round* so they report as often as everyone else.
 
 ![](../figures/group_update_bar.png){width=84%}
 
-- **Less work fixes it.** Simply running fewer training steps on slow devices brings WGA back to 89.5%, matching the best server fix (85.7%).
-- **Smart picking doesn't pay off here.** Our coreset (GC-FL) reaches 79.6%: choosing *which* examples to keep costs the slow devices time they could have spent reporting.
-- **EPIC-style picking hurts again** (61.7%), because it throws away the rare examples.
+- **Less work helps most.** Running fewer training steps on slow devices (with the loss scaled up to match) keeps WGA at 76.3% on average over the second half of training, vs 65.6% for the best server fix (chart; no model selection). The training curves are unstable, so the best checkpoint looks better for both (89.5% vs 85.7%).
+- **Smart picking doesn't pay off here.** Our coreset (GC-FL) reaches 56.0%: choosing *which* examples to keep costs the slow devices time they could have spent reporting.
+- **EPIC-style picking hurts again** (24.0%), because it throws away the rare examples.
 
-**Bottom line.** Standard data selection either shrinks the minority's voice (CRAIG) or deletes it (EPIC); a per-group quota fixes this. For slow devices, the cure is simply *less work*, and the selection only has to avoid hurting the minority. Proposal: add "less work on slow devices" to the teammate's project as a fourth component, with our coreset and EPIC as honest ablations.
+**Bottom line.** Standard data selection either shrinks the minority's voice (CRAIG) or deletes it (EPIC); a per-group quota fixes this. For slow devices, the most promising cure is *less work*, and the selection only has to avoid hurting the minority. Proposal: add "less work on slow devices" to the teammate's project as a fourth component, with our coreset and EPIC as honest ablations.
 
-**Caveats.** Toy dataset, 2–3 seeds; timing counts compute only (no communication cost); it relies on SPARE finding the groups cleanly. Next: more seeds, harder data, the communication-cost check.
+**Caveats.** Toy dataset, 2–3 seeds; async training oscillates between checkpoints; timing counts compute only (no communication cost); it relies on SPARE finding the groups cleanly. Next: more seeds, harder data, the communication-cost check.

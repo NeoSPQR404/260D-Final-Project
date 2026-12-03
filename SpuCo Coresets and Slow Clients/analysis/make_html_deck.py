@@ -26,7 +26,7 @@ def r1(x):
 
 def stat(s):
     s = pd.Series(s, dtype=float)
-    return {"mean": r1(s.mean()), "sd": r1(s.std(ddof=0)) if len(s) > 1 else 0.0, "n": int(len(s)),
+    return {"mean": r1(s.mean()), "sd": r1(s.std(ddof=1)) if len(s) > 1 else 0.0, "n": int(len(s)),
             "seeds": [r1(v) for v in s]}
 
 
