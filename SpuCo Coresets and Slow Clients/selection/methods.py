@@ -155,13 +155,19 @@ def el2n_easy(ctx, frac, seed=0, **kw):
 
 
 def group_constrained_fl(ctx, frac, seed=0, alloc="proportional", oracle=False, spare_weight=True,
-                         fl_method="lazy", within="fl", **kw):
+                         fl_method="lazy", within="fl", weight_mode="default", **kw):
     """Ours (GC-FL): partition matroid over (class, inferred cluster) cells; per-class budget
     frac*n_c split across the class's cells by `alloc`; greedy facility location inside each cell;
     weight = CRAIG cell-local gamma x SPARE upsampling 1/|cell|^p.
     oracle=True uses the TRUE groups as cells (upper bound) with p = 1.
     within="random": stratified-random baseline -- same matroid budgets, uniform random points inside
-    each cell, gamma = |cell|/k_cell."""
+    each cell, gamma = |cell|/k_cell.
+    weight_mode (ablations, final report):
+      "default"  -- as above;
+      "cellunif" -- keep the selection but replace the facility-location medoid weights by the uniform
+                    |cell|/k_cell (stratified random's weights), times SPARE's factor: isolates selection vs weights;
+      "uniform"  -- every selected point gets weight 1: the quota alone is the only debiasing ("selection as
+                    data balancing", the team's original hypothesis)."""
     y, F = ctx["y"], ctx["feat"]
     rng = np.random.RandomState(seed)
     cells = ctx["g"] if oracle else ctx["cluster"]
@@ -179,6 +185,8 @@ def group_constrained_fl(ctx, frac, seed=0, alloc="proportional", oracle=False, 
             else:
                 sel = rng.choice(len(pool), kk, replace=False)
                 gm = np.full(kk, len(pool) / kk)
+            if weight_mode == "cellunif":
+                gm = np.full(kk, len(pool) / kk)
             idx.append(pool[sel])
             gamma.append(gm)
             p = 1.0 if oracle else ctx["power"][pool[0]]
@@ -189,7 +197,10 @@ def group_constrained_fl(ctx, frac, seed=0, alloc="proportional", oracle=False, 
             elif oracle and "group_sizes" in ctx:
                 size = ctx["group_sizes"][cells[pool[0]]]
             w.append(gm / size ** p if spare_weight else gm)
-    return _out(np.concatenate(idx), np.concatenate(gamma), np.concatenate(w))
+    w = np.concatenate(w)
+    if weight_mode == "uniform":
+        w = np.ones_like(w)
+    return _out(np.concatenate(idx), np.concatenate(gamma), w)
 
 
 def with_spare(base):
@@ -222,6 +233,13 @@ METHODS = {
                                                                                within="random", **kw),
     "gcfl_equal_noup": lambda ctx, frac, seed=0, **kw: group_constrained_fl(ctx, frac, seed, alloc="equal",
                                                                              spare_weight=False, **kw),
+    "gcfl_equal_cellunif": lambda ctx, frac, seed=0, **kw: group_constrained_fl(ctx, frac, seed, alloc="equal",
+                                                                                 weight_mode="cellunif", **kw),
+    "gcfl_equal_unw": lambda ctx, frac, seed=0, **kw: group_constrained_fl(ctx, frac, seed, alloc="equal",
+                                                                            weight_mode="uniform", **kw),
+    "strat_random_equal_unw": lambda ctx, frac, seed=0, **kw: group_constrained_fl(ctx, frac, seed, alloc="equal",
+                                                                                    within="random",
+                                                                                    weight_mode="uniform", **kw),
     "oracle_gcfl": lambda ctx, frac, seed=0, **kw: group_constrained_fl(ctx, frac, seed, alloc="equal",
                                                                          oracle=True, **kw),
 }

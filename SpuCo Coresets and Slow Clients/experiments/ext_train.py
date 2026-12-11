@@ -27,22 +27,23 @@ p.add_argument("--arch", default="lenet", help="proxy whose trajectory is used f
 p.add_argument("--filters", nargs="+", default=["none"])
 p.add_argument("--epochs", type=int, default=20)
 p.add_argument("--lr", type=float, default=0.01)
+p.add_argument("--noise_seed", type=int, default=0, help="label-noise draw (0 = the draw used for all original rows)")
 p.add_argument("--tag", default="")
 p.add_argument("--out", default=f"{ROOT}/results/ext/train.jsonl")
 a = p.parse_args()
 
-D = load_D_noise(a.corr, a.eta)
+D = load_D_noise(a.corr, a.eta, a.noise_seed)
 dev = D["train"]["Xf"].device
-keys = ["corr", "eta", "seed", "budget", "method", "grouping", "arch", "filter"]
-done = done_keys(a.out, keys)
+keys = ["corr", "eta", "seed", "budget", "method", "grouping", "arch", "filter", "noise_seed"]
+done = {k[:-1] + (k[-1] or 0,) for k in done_keys(a.out, keys)}  # old rows have no noise_seed -> 0
 for seed in a.seeds:
-    traj = record_trajectory(D, a.corr, seed, a.eta, a.arch)
+    traj = record_trajectory(D, a.corr, seed, a.eta, a.arch, noise_seed=a.noise_seed)
     t0 = time.time()
     feat_time = 1.0
     ctx_full = build_ctx(D, traj, a.grouping, seed, feat_time=feat_time)
     group_time = time.time() - t0
     for filt in a.filters:
-        keep, finfo = noise_filter(filt, D, ctx_full, traj, a.corr, seed, a.eta, a.grouping)
+        keep, finfo = noise_filter(filt, D, ctx_full, traj, a.corr, seed, a.eta, a.grouping, noise_seed=a.noise_seed)
         ctx, kidx = subset_ctx(ctx_full, keep)
         nf = ctx_full["noisy"]
         mt = ctx_full["minority"]
@@ -52,7 +53,7 @@ for seed in a.seeds:
                   "removed_noise_precision": float(nf[~keep].mean()) if (~keep).any() else None}
         for b in a.budgets:
             for m in a.methods:
-                if (a.corr, a.eta, seed, b, m, a.grouping, a.arch, filt) in done:
+                if (a.corr, a.eta, seed, b, m, a.grouping, a.arch, filt, a.noise_seed) in done:
                     continue
                 if b >= 1.0:
                     idx = np.arange(len(ctx["y"]))
@@ -75,7 +76,8 @@ for seed in a.seeds:
                 wn = np.ones(len(gidx)) if w is None else np.asarray(w, float)
                 r.pop("history", None)
                 row = {"corr": a.corr, "eta": a.eta, "seed": seed, "budget": b, "method": m,
-                       "grouping": a.grouping, "arch": a.arch, "filter": filt, "tag": a.tag, "epochs_run": ep,
+                       "grouping": a.grouping, "arch": a.arch, "filter": filt, "noise_seed": a.noise_seed, "tag": a.tag,
+                       "device": str(dev), "epochs_run": ep,
                        "k": ctx_full["k"], "group_time_s": group_time, "traj_train_time_s": traj["train_time_s"],
                        "n_sel": int(len(gidx)), "n_minority_sel": int(mi.sum()), "n_noisy_sel": int(ni.sum()),
                        "minority_mass": float(wn[mi].sum() / wn.sum()), "noise_mass": float(wn[ni].sum() / wn.sum()),

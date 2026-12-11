@@ -1,0 +1,14 @@
+# Final report: 3rd seed for the key Task B rows + client-side (fewer steps) combined with the server-side cache.
+--name "async+fedSPARE, slow=majority" --placement fast --seed 2
+--name "async+fedSPARE, slow=minority" --seed 2
+--name "+1/rate scaling" --server rate --seed 2
+--name "+group-weighted cache" --server cache --seed 2
+--name "+fewer local steps (slow), scaled" --slow_policy fewer_steps --coreset_loss_scale 1 --seed 2
+--name "+fewer local steps (slow)" --slow_policy fewer_steps --seed 2
+--name "+strat. random (slow)" --slow_policy strat_random --seed 2
+--name "+GC-FL coreset (slow)" --slow_policy gcfl --seed 2
+--name "+EPIC subset (slow)" --slow_policy epic --seed 2
+--name "+random subset (slow)" --slow_policy random --seed 2
+--name "+fewer local steps (slow), scaled + cache" --slow_policy fewer_steps --coreset_loss_scale 1 --server cache --seed 0
+--name "+fewer local steps (slow), scaled + cache" --slow_policy fewer_steps --coreset_loss_scale 1 --server cache --seed 1
+--name "+fewer local steps (slow), scaled + cache" --slow_policy fewer_steps --coreset_loss_scale 1 --server cache --seed 2

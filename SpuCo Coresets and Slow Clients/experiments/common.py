@@ -15,7 +15,7 @@ from data import load_all, to_device, get_device, set_seed, NUM_CLASSES  # noqa:
 from train import train_model, predict, embed  # noqa: E402
 from spare import infer_clusters  # noqa: E402
 
-CACHE = os.path.join(ROOT, "results", "cache")
+CACHE = os.environ.get("SPUCO_CACHE", os.path.join(ROOT, "results", "cache"))  # override to isolate runs (e.g. device benchmarks)
 
 
 def load_D(corr, device=None):
@@ -48,7 +48,7 @@ def warmup_context(D, corr, seed, warmup_epochs=2, feature="grad", lr=0.01, sil_
         cl = infer_clusters(probs0, y, k=sil_k, max_k=max_k, seed=seed)
         raw = {"probs": probs0, "emb": emb, "el2n": el2n, "cluster": cl["cluster"], "power": cl["power"],
                "sil": cl["sil"], "k": cl["k"], "warmup_time_s": time.time() - t0}
-        torch.save(raw, f)
+        atomic_save(raw, f)
     y = tr["y"].cpu().numpy()
     probs = raw["probs"].numpy()
     grad = probs - np.eye(NUM_CLASSES)[y]
@@ -83,6 +83,13 @@ def read_jsonl(path):
         return []
     with open(path) as fh:
         return [json.loads(l) for l in fh if l.strip()]
+
+
+def atomic_save(obj, f):
+    """torch.save via a temp file + rename, so parallel jobs never read a half-written cache file."""
+    tmp = f"{f}.tmp{os.getpid()}"
+    torch.save(obj, tmp)
+    os.replace(tmp, f)
 
 
 def done_keys(path, keys):

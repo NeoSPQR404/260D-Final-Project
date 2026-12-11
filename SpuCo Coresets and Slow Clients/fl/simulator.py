@@ -149,12 +149,21 @@ class Sim:
     # ------------------------------------------------------------------ federated SPARE
     def run_spare(self):
         a = self.a
-        set_params(self.model, self.w)
+        # snapshot: softmax of the current server model (teammate's protocol). trajectory (S2L-style, our E1 fix):
+        # each client concatenates the softmax outputs of the server models it saw at the snapshot times
+        # spare_time*j/J (j=1..J, the last one = current model), scaled by 1/sqrt(J) so distances stay on the
+        # snapshot scale. Only per-centroid sums/counts leave a client, exactly as before.
+        models = [self.w] if a.spare_features == "snapshot" else self.traj_w + [self.w]
         Z, Y = [], []
         for p in self.parts:
             pi = torch.as_tensor(p, device=self.dev)
-            Z.append(F.softmax(predict(self.model, self.Xf[pi]), 1).cpu().numpy().astype(np.float64))
+            zs = []
+            for wm in models:
+                set_params(self.model, wm)
+                zs.append(F.softmax(predict(self.model, self.Xf[pi]), 1).cpu().numpy().astype(np.float64))
+            Z.append(np.concatenate(zs, 1) / np.sqrt(len(zs)))
             Y.append(self.y[pi].cpu().numpy())
+        set_params(self.model, self.w)
         N = len(self.y)
         self.cluster = np.zeros(N, dtype=np.int64)
         self.power = np.ones(N)
@@ -186,6 +195,11 @@ class Sim:
         tab = np.zeros((self.cluster.max() + 1, NUM_GROUPS))
         np.add.at(tab, (self.cluster, g), 1)
         self.spare_info["purity"] = float(tab.max(1).sum() / N)
+        # minority recall: share of true minority examples whose inferred cluster is majority-minority
+        maj = tab.argmax(1)
+        min_cluster = (maj // NUM_CLASSES) != (maj % NUM_CLASSES)
+        self.spare_info["minority_recall"] = float(min_cluster[self.cluster][self.minority].mean())
+        self.spare_info["n_feature_snapshots"] = len(models)
 
     # ------------------------------------------------------------------ client side
     def select(self, k, w0):
@@ -295,6 +309,7 @@ class Sim:
         K = a.n_clients
         self.state = [dict() for _ in range(K)]
         self.cache = [self.w.clone() for _ in range(K)]
+        self.traj_w = []
         q = []
         seq = 0
         for k in range(K):
@@ -309,6 +324,10 @@ class Sim:
                 next_eval += a.eval_every
             if t > a.horizon:
                 break
+            while (a.use_spare and self.spare_w is None and a.spare_features == "trajectory"
+                   and len(self.traj_w) < a.traj_points - 1
+                   and t >= a.spare_time * (len(self.traj_w) + 1) / a.traj_points):
+                self.traj_w.append(self.w.clone())  # server model at time ~ spare_time*j/J
             if a.use_spare and self.spare_w is None and t >= a.spare_time:
                 self.run_spare()
                 self.spare_t = t
