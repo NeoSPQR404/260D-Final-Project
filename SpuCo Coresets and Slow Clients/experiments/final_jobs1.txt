@@ -1,0 +1,48 @@
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|psnap --arch lenet --seeds 0 --tag e1psnap --out results/ext/train_final.jsonl
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|psnap --arch lenet --seeds 1 --tag e1psnap --out results/ext/train_final.jsonl
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|psnap --arch lenet --seeds 2 --tag e1psnap --out results/ext/train_final.jsonl
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|psnap --arch tiny --seeds 0 --tag e1psnap --out results/ext/train_final.jsonl
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|psnap --arch tiny --seeds 1 --tag e1psnap --out results/ext/train_final.jsonl
+--corr 0.95 --budgets 0.02 --methods gcfl_equal strat_random_equal --grouping traj@0-5|psnap --arch tiny --seeds 2 --tag e1psnap --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.10 --noise_seed 0 --seeds 0 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.10 --noise_seed 0 --seeds 0 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.10 --noise_seed 0 --seeds 0 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.02 --noise_seed 0 --seeds 0 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.02 --noise_seed 0 --seeds 0 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.02 --noise_seed 0 --seeds 0 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.99 --eta 0.01 --noise_seed 0 --seeds 0 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.99 --eta 0.01 --noise_seed 0 --seeds 0 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.99 --eta 0.01 --noise_seed 0 --seeds 0 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 1 --seeds 0 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 1 --seeds 0 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 1 --seeds 0 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.10 --noise_seed 0 --seeds 1 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.10 --noise_seed 0 --seeds 1 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.10 --noise_seed 0 --seeds 1 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.02 --noise_seed 0 --seeds 1 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.02 --noise_seed 0 --seeds 1 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.02 --noise_seed 0 --seeds 1 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.99 --eta 0.01 --noise_seed 0 --seeds 1 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.99 --eta 0.01 --noise_seed 0 --seeds 1 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.99 --eta 0.01 --noise_seed 0 --seeds 1 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 1 --seeds 1 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 1 --seeds 1 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 1 --seeds 1 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.10 --noise_seed 0 --seeds 2 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.10 --noise_seed 0 --seeds 2 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.10 --noise_seed 0 --seeds 2 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.02 --noise_seed 0 --seeds 2 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.02 --noise_seed 0 --seeds 2 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.02 --noise_seed 0 --seeds 2 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.99 --eta 0.01 --noise_seed 0 --seeds 2 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.99 --eta 0.01 --noise_seed 0 --seeds 2 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.99 --eta 0.01 --noise_seed 0 --seeds 2 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 1 --seeds 2 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 1 --seeds 2 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 1 --seeds 2 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 0 --seeds 3 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 0 --seeds 3 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 0 --seeds 3 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 0 --seeds 4 --budgets 1.0 --methods full_spare --filters none oracle traj_persist gmm_erm --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 0 --seeds 4 --budgets 0.05 --methods strat_random_equal --filters none oracle traj_persist --grouping snap@1|p1 --tag e2heldout --out results/ext/train_final.jsonl
+--corr 0.95 --eta 0.05 --noise_seed 0 --seeds 4 --budgets 1.0 --methods full_spare --filters none oracle traj_persist --grouping snap@1 --tag e2heldout --out results/ext/train_final.jsonl

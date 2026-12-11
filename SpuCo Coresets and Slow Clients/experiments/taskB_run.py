@@ -27,6 +27,9 @@ p.add_argument("--class_norm", type=int, default=1, help="SPARE weights normalis
 p.add_argument("--use_spare", type=int, default=1)
 p.add_argument("--group_inference", choices=["federated", "local"], default="federated")
 p.add_argument("--spare_time", type=float, default=3.0)
+p.add_argument("--spare_features", choices=["snapshot", "trajectory"], default="snapshot",
+               help="federated SPARE features: softmax at spare_time, or concatenated over traj_points snapshots")
+p.add_argument("--traj_points", type=int, default=4)
 p.add_argument("--spare_k", type=int, default=-1)
 p.add_argument("--max_k", type=int, default=5)
 p.add_argument("--slow_policy", default="full",

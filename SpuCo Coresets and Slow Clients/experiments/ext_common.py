@@ -14,7 +14,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from common import ROOT, CACHE, load_D, append_jsonl, read_jsonl, done_keys  # noqa: F401
+from common import ROOT, CACHE, load_D, append_jsonl, read_jsonl, done_keys, atomic_save  # noqa: F401
 from data import NUM_CLASSES, set_seed
 from models import LeNet, TinyNet
 from train import make_optimizer, predict
@@ -47,10 +47,12 @@ def load_D_noise(corr, eta=0.0, noise_seed=0):
     return apply_label_noise(D, eta, noise_seed)
 
 
-def record_trajectory(D, corr, seed, eta=0.0, arch="lenet", epochs=5, ckpt=4, lr=0.01, bs=64, verbose=True):
+def record_trajectory(D, corr, seed, eta=0.0, arch="lenet", epochs=5, ckpt=4, lr=0.01, bs=64, verbose=True,
+                      noise_seed=0):
     """Returns dict(probs (T,N,C) float16, loss (T,N) float32, t (T,) epochs, time_s)."""
     os.makedirs(CACHE, exist_ok=True)
-    f = os.path.join(CACHE, f"traj_c{corr}_n{eta}_s{seed}_{arch}_e{epochs}_k{ckpt}_lr{lr}.pt")
+    ns = f"_ns{noise_seed}" if noise_seed else ""  # noise draw (default 0 keeps the original cache names)
+    f = os.path.join(CACHE, f"traj_c{corr}_n{eta}{ns}_s{seed}_{arch}_e{epochs}_k{ckpt}_lr{lr}.pt")
     if os.path.exists(f):
         return torch.load(f, weights_only=False)
     tr = D["train"]
@@ -91,7 +93,7 @@ def record_trajectory(D, corr, seed, eta=0.0, arch="lenet", epochs=5, ckpt=4, lr
     out = {"probs": torch.stack(probs), "loss": torch.stack(losses), "t": np.array(ts),
            "time_s": time.time() - t0, "train_time_s": train_s,
            "n_params": sum(p.numel() for p in model.parameters())}
-    torch.save(out, f)
+    atomic_save(out, f)
     return out
 
 
@@ -153,12 +155,22 @@ def build_ctx(D, traj, spec, seed, feat_time=1.0, max_k=5):
     y = tr["y"].cpu().numpy()
     s = tr["s"].cpu().numpy()
     fixed_p = None
-    if "|p" in spec:  # e.g. "traj@0-5|p1": same clusters, SPARE power fixed (decouples grouping from weighting)
+    psnap = None
+    if spec.endswith("|psnap"):
+        # e.g. "traj@0-5|psnap": trajectory clusters, but SPARE's power rule (p = 2 iff the class's silhouette
+        # < 0.9) is evaluated on the 1-epoch SNAPSHOT clustering, the feature space the 0.9 threshold was
+        # designed for. Chosen a priori (no result-dependent tuning of p).
+        spec = spec[: -len("|psnap")]
+        psnap = grouping(traj, y, "snap@1", seed=seed, max_k=max_k)["power"]
+    elif "|p" in spec:  # e.g. "traj@0-5|p1": same clusters, SPARE power fixed (decouples grouping from weighting)
         spec, ptxt = spec.split("|p")
         fixed_p = float(ptxt)
     cl = grouping(traj, y, spec, seed=seed, max_k=max_k)
     if fixed_p is not None:
         cl["power"] = torch.full_like(cl["power"], fixed_p)
+    if psnap is not None:
+        # power is per example and constant within a class in both clusterings -> copy it per example
+        cl["power"] = psnap.clone().to(cl["power"].dtype)
     j = int(np.argmin(np.abs(traj["t"] - feat_time)))
     probs = traj["probs"][j].float().numpy()
     feat = (probs - np.eye(NUM_CLASSES)[y]).astype(np.float32)
@@ -186,10 +198,12 @@ def subset_ctx(ctx, keep):
     return out, kidx
 
 
-def debiased_loss(D, ctx, corr, seed, eta, spec, arch="lenet", epochs=3, lr=0.01, bs=64):
-    """Mean per-example loss over `epochs` epochs of training WITH SPARE upsampling (weights 1/|cluster|^p,
-    as sampling probabilities): a model that has been pushed off the spurious feature. Cached."""
-    f = os.path.join(CACHE, f"debl_c{corr}_n{eta}_s{seed}_{arch}_{spec}_e{epochs}.pt")
+def debiased_loss(D, ctx, corr, seed, eta, spec, arch="lenet", epochs=3, lr=0.01, bs=64, noise_seed=0):
+    """Per-example loss (and argmax prediction) after each of `epochs` epochs of training WITH SPARE upsampling
+    (weights 1/|cluster|^p, as sampling probabilities): a model that has been pushed off the spurious feature.
+    Cached (v2 cache files also store predictions and are keyed by the noise draw)."""
+    ns = f"_ns{noise_seed}" if noise_seed else ""
+    f = os.path.join(CACHE, f"debl_v2_c{corr}_n{eta}{ns}_s{seed}_{arch}_{spec}_e{epochs}.pt")
     if os.path.exists(f):
         return torch.load(f, weights_only=False)
     from spare import spare_weights
@@ -203,7 +217,7 @@ def debiased_loss(D, ctx, corr, seed, eta, spec, arch="lenet", epochs=3, lr=0.01
     w = spare_weights(torch.as_tensor(ctx["cluster"]), torch.as_tensor(ctx["power"]))
     p = (w / w.sum()).float()
     N = len(y)
-    losses = []
+    losses, preds = [], []
     t0 = time.time()
     for ep in range(epochs):
         pick = torch.multinomial(p, N, replacement=True, generator=gen).to(dev)
@@ -214,9 +228,11 @@ def debiased_loss(D, ctx, corr, seed, eta, spec, arch="lenet", epochs=3, lr=0.01
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
-        losses.append(F.cross_entropy(predict(model, X), y, reduction="none").cpu())
-    out = {"loss": torch.stack(losses).numpy(), "time_s": time.time() - t0}
-    torch.save(out, f)
+        logits = predict(model, X)
+        losses.append(F.cross_entropy(logits, y, reduction="none").cpu())
+        preds.append(logits.argmax(1).cpu())
+    out = {"loss": torch.stack(losses).numpy(), "pred": torch.stack(preds).numpy(), "time_s": time.time() - t0}
+    atomic_save(out, f)
     return out
 
 
@@ -247,13 +263,28 @@ def gmm_noise_mask(loss, y, seed=0, restrict=None):
     return flag
 
 
-def noise_filter(name, D, ctx, traj, corr, seed, eta, spec):
-    """Returns keep mask (N,) and info. name: none | oracle | gmm_erm | gmm_spare."""
+def noise_filter(name, D, ctx, traj, corr, seed, eta, spec, noise_seed=0):
+    """Returns keep mask (N,) and info.
+    name: none | oracle | gmm_erm | gmm_spare | traj_gmm | traj_persist | spare_disagree."""
     N = len(ctx["y"])
     if name == "none":
         return np.ones(N, bool), {}
     if name == "oracle":
         return ~ctx["noisy"], {}
+    if name == "spare_disagree":
+        # Revised filter (final report), designed after traj_persist failed on held-out settings (corr 0.99: ERM
+        # never learns the minority's core feature, so true minority looks like noise; 10% noise: ERM confidence
+        # is capped near 1 - eta, so a fixed 0.8 threshold misses noise). Ask a model that HAS been debiased
+        # instead: train 3 epochs with SPARE's label-free group-balanced sampling, then flag an example in a
+        # SPARE minority cluster if that model's prediction (argmax, no threshold) disagrees with its label at
+        # the last 2 epochs. A true minority example (core feature of its label, spurious feature of another
+        # class) is predicted as its label; a flipped label looks exactly like a majority example of its original
+        # class and is predicted as that class. Uses observed labels, SPARE clusters and model outputs only.
+        M = minority_cluster_mask(ctx)
+        dl = debiased_loss(D, ctx, corr, seed, eta, spec, noise_seed=noise_seed)
+        pred = dl["pred"][-2:]
+        flag = M & (pred != ctx["y"][None]).all(0)
+        return ~flag, {"filter_time_s": dl["time_s"], "n_candidates": int(M.sum())}
     if name in ("traj_gmm", "traj_persist"):
         # Ours: only examples in SPARE's *minority* clusters (all but the largest cluster of their class) are
         # candidates; noise = never learned by ERM late in the trajectory (epochs (2,5]), whereas true minority
@@ -279,7 +310,7 @@ def noise_filter(name, D, ctx, traj, corr, seed, eta, spec):
         loss = traj["loss"][w].numpy().mean(0)
         t = 0.0
     elif name == "gmm_spare":
-        dl = debiased_loss(D, ctx, corr, seed, eta, spec)
+        dl = debiased_loss(D, ctx, corr, seed, eta, spec, noise_seed=noise_seed)
         loss = dl["loss"].mean(0)
         t = dl["time_s"]
     else:

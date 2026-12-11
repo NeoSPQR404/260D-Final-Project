@@ -1,0 +1,2 @@
+--corr 0.99 --seeds 3 --warmup 1 --methods erm spare
+--corr 0.99 --seeds 4 --warmup 1 --methods erm spare
