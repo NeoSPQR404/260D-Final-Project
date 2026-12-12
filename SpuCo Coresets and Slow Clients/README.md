@@ -7,7 +7,9 @@ Everything in this folder is self-contained: it doesn't import or change the oth
 > **Status:** preliminary. 3 seeds for the key Task A rows and all follow-up experiments (2 for Task B), one toy dataset (SpuCoMNIST).
 > Every number in the reports is generated from the files in `results/`; none is typed by hand.
 
-**Start here:** [`reports/one_page.pdf`](reports/one_page.pdf) is a one-page, no-background summary.
+**Final report section (Method 3):** [`reports/final/paper.pdf`](reports/final/paper.pdf) (LaTeX source `reports/final/paper.tex`; internal review in `docs/REVIEW.md`).
+
+**Earlier summaries:** [`reports/one_page.pdf`](reports/one_page.pdf) is a one-page, no-background summary.
 The longer write-ups are [`reports/taskA_summary.pdf`](reports/taskA_summary.pdf),
 [`reports/taskB_extended_summary.pdf`](reports/taskB_extended_summary.pdf) and, for the follow-up experiments,
 [`reports/extensions_summary.pdf`](reports/extensions_summary.pdf).
