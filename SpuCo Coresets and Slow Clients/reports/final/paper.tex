@@ -30,9 +30,9 @@
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=0.62\linewidth]{figs/minority_kept_and_mass.png}
+\includegraphics[width=0.85\linewidth]{figs/coverage_mass.pdf}
 \vspace{-0.5em}
-\caption{Coverage (left: share of minority examples kept) and mass (right: minority share of the weight under each method's own weights) vs.\ budget, $\rho=0.95$. CRAIG keeps many minority points but only the base-rate mass; EPIC and EL2N-easy lose the points.}
+\caption{Coverage (left: share of minority examples kept) and mass (right: minority share of the weight under each method's own weights) vs.\ budget, $\rho=0.99$, 1-epoch warm-up, 5 seeds (EL2N-easy keeps none, so it is off the log axis). CRAIG keeps many minority points but exactly the base-rate mass; EPIC and EL2N-easy lose the points. The quota's mass is shown before SPARE reweighting (with it: 80\%).}
 \label{fig:diag}
 \vspace{-0.8em}
 \end{figure}
