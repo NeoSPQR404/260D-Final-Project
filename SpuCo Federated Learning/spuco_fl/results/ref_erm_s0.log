@@ -1,0 +1,21 @@
+epoch 0: val WGA 0.0 balanced 20.0
+epoch 1: val WGA 0.0 balanced 20.0
+epoch 2: val WGA 0.0 balanced 20.0
+epoch 3: val WGA 0.0 balanced 20.0
+epoch 4: val WGA 0.0 balanced 20.0
+epoch 5: val WGA 0.0 balanced 20.0
+epoch 6: val WGA 0.0 balanced 20.0
+epoch 7: val WGA 0.0 balanced 20.0
+epoch 8: val WGA 0.0 balanced 20.0
+epoch 9: val WGA 0.0 balanced 20.0
+epoch 10: val WGA 0.0 balanced 20.0
+epoch 11: val WGA 0.0 balanced 20.0
+epoch 12: val WGA 0.0 balanced 20.0
+epoch 13: val WGA 0.0 balanced 20.0
+epoch 14: val WGA 0.0 balanced 20.0
+epoch 15: val WGA 0.0 balanced 20.0
+epoch 16: val WGA 0.0 balanced 20.0
+epoch 17: val WGA 0.0 balanced 20.0
+epoch 18: val WGA 0.0 balanced 20.0
+epoch 19: val WGA 0.0 balanced 20.0
+{"method": "erm", "seed": 0, "epochs": 20, "spare_lr": null, "best_epoch": 0, "best_val_wga": 0.0, "test_wga": 0.0, "test_avg_trainweighted": 99.49379218398467, "test_balanced_mean": 20.0, "test_minority_mean": 0.0, "minutes": 6.632366307576498, "val_log": [[0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0], [0.0, 20.0]]}
