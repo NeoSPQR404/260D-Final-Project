@@ -38,7 +38,7 @@
 \end{figure}
 
 \textbf{Training: the quota matches full-data SPARE with 1--5\% of the data} (Table~\ref{tab:main}, Figure~\ref{fig:budget}). At $\rho=0.99$, all SPARE-weighted subsets have the same ${\approx}80\%$ minority mass, but Random+SPARE spreads it over only 27 distinct minority examples and gets 0.3 WGA. CRAIG+SPARE covers 223 of them and gets 44.6. The quota covers all 483 and gets 72.2, on par with full-data SPARE (68.2), at every budget from 1\% to 20\%. Two ablations explain the ingredients:
-\emph{Does selection alone debias?} With uniform weights the quota still reaches 66.5 at 0.2 mass, while a random 5\% subset (0.0) and unweighted CRAIG (18.5) do not. So the team hypothesis holds only for a quota over inferred groups: filtering majority examples \emph{at random} keeps the bias.
+\emph{Does selection alone debias?} With uniform weights the quota still reaches 66.5 at 0.2 mass, while a random 5\% subset (0.0) and unweighted CRAIG (18.4) do not. So the team hypothesis holds only for a quota over inferred groups: filtering majority examples \emph{at random} keeps the bias.
 \emph{Selection or weights?} GC-FL trails stratified random (58.1 vs 72.2). Keeping GC-FL's picks but giving them uniform within-cell weights closes the gap (71.2): facility location's medoid weights pile the majority mass onto a few typical images. Even facility location within the \emph{true} groups gives only 55.6. Facility location helps only when the budget binds ($\rho=0.95$, 2\%: 82.3 vs 79.1, a hint given the spread).
 
 \begin{table}[h]
@@ -51,7 +51,7 @@ Method & mass ($\rho$=.99) & WGA, $\rho=0.99$, 5\% & WGA, $\rho=0.95$, 2\% \\
 \midrule
 ERM / SPARE, full data & 1\% / 80\% & 0.0 / 68.2 $\pm$ 4.9 & 76.6 $\pm$ 6.7 / 86.8 $\pm$ 4.5 \\
 Random (unweighted)$^\dagger$ & 1\% & 0.0 $\pm$ 0.0 & -- \\
-CRAIG (unweighted)$^\dagger$ & 9\% & 18.5 $\pm$ 24.9 & -- \\
+CRAIG (unweighted)$^\dagger$ & 9\% & 18.4 $\pm$ 24.9 & -- \\
 EPIC / EPIC + SPARE & 0.7\% / 70\% & 0.0 / 19.4 $\pm$ 15.8 & -- \\
 Random + SPARE & 80\% & 0.3 $\pm$ 0.5 & 1.0 $\pm$ 1.7 \\
 CRAIG + SPARE & 80\% & 44.6 $\pm$ 10.0 & 63.8 $\pm$ 3.5 \\
@@ -99,7 +99,7 @@ Setting ($\rho$, noise) & status & no filter & \texttt{traj\_persist} & \texttt{
 0.95, 5\% & T & 67.7 $\pm$ 4.3 & 80.9 $\pm$ 0.1 & 75.7 $\pm$ 3.2 & 83.9 $\pm$ 6.9 \\
 0.95, 2\% & H & 74.6 $\pm$ 3.9 & 84.7 $\pm$ 5.4 & 82.7 $\pm$ 1.1 & 87.3 $\pm$ 1.2 \\
 0.95, 10\% & H & 51.4 $\pm$ 3.9 & 61.2 $\pm$ 4.1 & 74.1 $\pm$ 3.3 & 86.7 $\pm$ 2.1 \\
-0.97, 3\% & H (both) & 65.1 $\pm$ 2.5 & 74.8 $\pm$ 2.2 & 67.0 $\pm$ 3.6 & 86.1 $\pm$ 1.6 \\
+0.97, 3\% & H (both) & 65.1 $\pm$ 2.5 & 74.8 $\pm$ 2.2 & 67.0 $\pm$ 3.6 & 86.0 $\pm$ 1.6 \\
 0.99, 1\% & H & 45.1 $\pm$ 8.9 & 0.0 $\pm$ 0.0 & 49.4 $\pm$ 7.4 & 67.8 $\pm$ 8.3 \\
 0.99, 0\% & H & 70.5 $\pm$ 3.4 & 0.0 $\pm$ 0.0 & 70.5 $\pm$ 3.4 & -- \\
 \bottomrule
@@ -121,8 +121,74 @@ Subset selection can make SC training both smaller and robust, but only if it is
 \textbf{Limitations and next steps.} One synthetic dataset (next: Waterbirds, CelebA). Model selection uses group-labelled validation data. Mostly 3 seeds. The noise filters were tuned or designed with results in view (Table~\ref{tab:e2}). Simulated FL time ignores communication. Next steps: a power-rule-free SPARE; a noise filter for the noise $\approx$ minority regime; communication cost of local selection; more seeds.
 
 \section*{Contribution}
-\textbf{Xiaomeng Xu:} all of Method 3 --- design, implementation, experiments, analysis and writing (coverage--mass diagnostics, the quota/GC-FL selection, trajectory group inference, label-noise filters, slow-client policies in the asynchronous FL simulator, and the pruning fine-tuning bridge).
+\textbf{Xiaomeng Xu:} all of Method 3 --- design, implementation, experiments, analysis and writing. Specifically:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \emph{Problem framing and hypotheses:} reframed the team's subset-selection hypothesis as a coverage--mass problem and formulated H1--H3; wrote the small theory (CRAIG's mass identity, EPIC's isolation rule, per-cell $(1-1/e)$ greedy under the partition matroid).
+\item \emph{Selection library} (\texttt{selection/}): lazy and stochastic greedy facility location; CRAIG (weighted and unweighted), the EPIC-style isolation filter, EL2N-easy/hard, random, and the proposed per-cell quota (stratified random and GC-FL) with equal/sqrt/proportional allocation, SPARE reweighting, an oracle with true groups, and the weight ablations (uniform, cell-uniform).
+\item \emph{Group inference} (\texttt{spare.py}): a SPARE reimplementation (per-class k-means, silhouette-chosen $k$, power rule) and a federated k-means that only aggregates per-centroid sums and counts.
+\item \emph{Task A experiments:} the pre-training coverage/mass diagnostics (11 methods, budgets 1--20\%, $\rho\in\{0.95,0.99\}$, 5 seeds); the equal-step training protocol; the full training grid, budget sweep and ablations, including the selection-only controls that test the team hypothesis directly.
+\item \emph{Group-inference stress tests:} E1, trajectory-based group inference with LeNet and a $48\times$ smaller proxy, and the a-priori power-rule test; E2, the label-noise study and the two label-free noise filters (\texttt{traj\_persist}, \texttt{spare\_disagree}), with held-out evaluation across noise rates, correlations and noise draws, and per-filter removal diagnostics.
+\item \emph{Asynchronous FL} (\texttt{fl/simulator.py}): a reimplementation of Method~1's event-driven protocol, extended with slow-client policies (local coresets, fewer local steps, EPIC-style subsets), selection cost charged to the simulated clock, a weighted $\rho_{\text{eff}}$, trajectory-based federated SPARE, and the inference-timing study.
+\item \emph{Pruning bridge} (E3): magnitude and SNIP pruning with random vs.\ group-balanced calibration batches, and fine-tuning on quota subsets over inferred groups, linking Method~3 to Method~2.
+\item \emph{Review, analysis and writing:} the internal review (\texttt{docs/REVIEW.md}), the reproducible analysis/figure scripts that read every number from \texttt{results/}, and this section and its appendix.
+\end{itemize}
 
 \textbf{AI contribution statement.} Anthropic Claude was used as a coding and writing assistant for Method~3: it helped write and debug experiment and analysis code, review the experimental design, and draft and format the text and LaTeX tables. All experiments were run and all results checked by the author.
+
+
+\clearpage
+\appendix
+\section*{Appendix C. Method 3: full results}
+All tables below are generated from \texttt{results/**/*.jsonl} by \texttt{analysis/final\_paper.py}; mean {\scriptsize$\pm$} sample sd, number of seeds in subscripts where it varies.
+
+\begin{table}[h]\centering\scriptsize
+\caption{Budget sweep: test WGA (\%), equal-step protocol, 1-epoch warm-up. ``Unweighted'' = the quota (or plain selection) with weight 1 per example.}
+\input{gen/tab_sweep.tex}
+\end{table}
+
+\begin{table}[h]\centering\scriptsize
+\caption{Pre-training diagnostics (1-epoch warm-up, 5 seeds). Kept = \% of all minority examples in the subset; mass = minority share (\%) of the training weight; empty = minority groups (of 20) with no example.}
+\input{gen/tab_diag.tex}
+\end{table}
+
+\begin{table}[h]\centering\scriptsize
+\caption{E1: minority recall (\%) of SPARE-style clusters by grouping features, no label noise, 3 seeds.}
+\input{gen/tab_e1_recall.tex}
+\end{table}
+
+\begin{table}[h]\centering\scriptsize
+\caption{E1: test WGA (\%) of 2\% quota subsets ($\rho=0.95$) by group inference; per-seed values in brackets. ``SPARE rule'' = $p=2$ if the class silhouette is below 0.9; ``$p$ from snapshot'' applies that rule to the 1-epoch snapshot (chosen a priori).}
+\input{gen/tab_e1_train.tex}
+\end{table}
+
+\begin{table}[h]\centering\scriptsize
+\caption{E2: test WGA (\%) with noise filters, full data and 5\% quota, SPARE power $p=1$. Status refers to \texttt{traj\_persist} (T = threshold tuned there, H = held out); \texttt{spare\_disagree} was designed after the held-out failures, so only $\rho=0.97$/3\% is held out for it. On a new noise draw \texttt{spare\_disagree} does better than \texttt{traj\_persist}.}
+\input{gen/tab_e2_full.tex}
+\end{table}
+
+\begin{table}[h]\centering\scriptsize
+\caption{E2: share of noisy / true-minority examples removed (\%) by each filter. ``disagree @$e$'' flags an example if the SPARE-debiased model mispredicts its label at epoch $e$ only; \texttt{spare\_disagree} requires the last two epochs. Earlier checks remove more noise but also more minority (the early-learning vs.\ memorisation trade-off).}
+\input{gen/tab_e2_removal.tex}
+\end{table}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.85\linewidth]{figs/filter_removal.pdf}
+\caption{Noise (left) and true minority (right) removed by each filter, per setting ($\rho$, noise rate); 3 seeds.}
+\end{figure}
+
+\begin{table}[h]\centering\scriptsize
+\caption{Slow clients in asynchronous FL ($\rho=0.95$, minority data on clients 0--1, $5\times$ slower). Best-validation WGA, mean WGA over $t\geq55$ (no model selection), updates per slow client, weighted effective correlation. ``Scaled'' = loss scaled by the inverse subset fraction.}
+\input{gen/tab_taskB.tex}
+\end{table}
+
+\begin{table}[h]\centering\scriptsize
+\caption{Federated SPARE inference timing: minority recall (\%) vs.\ inference time $t$, snapshot vs.\ trajectory features, 3 seeds. At $t=1$ no client update has arrived yet, so both use the initial model; majority-slow runs start at $t=2$.}
+\input{gen/tab_fedspare.tex}
+\end{table}
+
+\begin{table}[h]\centering\scriptsize
+\caption{E3: test WGA (\%) after global unstructured pruning and one epoch of fine-tuning (best-validation checkpoint), $\rho=0.95$, 3 seeds. Quota 5\% = stratified over SPARE clusters with SPARE weights.}
+\input{gen/tab_e3.tex}
+\end{table}
 
 \end{document}

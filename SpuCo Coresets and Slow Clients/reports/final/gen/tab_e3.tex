@@ -1,0 +1,25 @@
+\begin{tabular}{lllccccc}
+\toprule
+Base & Sparsity & Score & no FT & full & full + SPARE & random 5\% & quota 5\% \\
+\midrule
+ERM & 80\% & magnitude & 72.9{\scriptsize\,$\pm$\,6.6} & 76.0{\scriptsize\,$\pm$\,4.1} & 84.9{\scriptsize\,$\pm$\,6.1} & 71.1{\scriptsize\,$\pm$\,4.8} & 84.6{\scriptsize\,$\pm$\,4.5} \\
+ERM & 80\% & SNIP, random batch & 40.9{\scriptsize\,$\pm$\,18.2} & 68.0{\scriptsize\,$\pm$\,3.0} & 75.6{\scriptsize\,$\pm$\,16.1} & 62.6{\scriptsize\,$\pm$\,9.2} & 77.3{\scriptsize\,$\pm$\,18.3} \\
+ERM & 80\% & SNIP, balanced batch & 56.8{\scriptsize\,$\pm$\,10.5} & 73.6{\scriptsize\,$\pm$\,6.4} & 80.8{\scriptsize\,$\pm$\,15.4} & 65.7{\scriptsize\,$\pm$\,1.6} & 80.3{\scriptsize\,$\pm$\,14.1} \\
+ERM & 90\% & magnitude & 65.2{\scriptsize\,$\pm$\,16.2} & 72.3{\scriptsize\,$\pm$\,2.5} & 81.8{\scriptsize\,$\pm$\,10.6} & 62.2{\scriptsize\,$\pm$\,5.3} & 80.4{\scriptsize\,$\pm$\,12.0} \\
+ERM & 90\% & SNIP, random batch & 14.6{\scriptsize\,$\pm$\,25.3} & 65.6{\scriptsize\,$\pm$\,9.4} & 65.9{\scriptsize\,$\pm$\,39.5} & 48.2{\scriptsize\,$\pm$\,10.0} & 65.0{\scriptsize\,$\pm$\,39.4} \\
+ERM & 90\% & SNIP, balanced batch & 2.6{\scriptsize\,$\pm$\,2.0} & 60.2{\scriptsize\,$\pm$\,4.0} & 68.7{\scriptsize\,$\pm$\,29.7} & 41.8{\scriptsize\,$\pm$\,4.6} & 69.5{\scriptsize\,$\pm$\,32.0} \\
+ERM & 95\% & magnitude & 48.5{\scriptsize\,$\pm$\,12.5} & 61.0{\scriptsize\,$\pm$\,11.7} & 69.2{\scriptsize\,$\pm$\,29.1} & 37.7{\scriptsize\,$\pm$\,13.1} & 69.1{\scriptsize\,$\pm$\,33.8} \\
+ERM & 95\% & SNIP, random batch & 0.2{\scriptsize\,$\pm$\,0.3} & 45.0{\scriptsize\,$\pm$\,4.7} & 57.3{\scriptsize\,$\pm$\,49.6} & 34.5{\scriptsize\,$\pm$\,16.4} & 57.0{\scriptsize\,$\pm$\,49.4} \\
+ERM & 95\% & SNIP, balanced batch & 2.3{\scriptsize\,$\pm$\,3.7} & 47.1{\scriptsize\,$\pm$\,16.1} & 58.0{\scriptsize\,$\pm$\,50.3} & 27.1{\scriptsize\,$\pm$\,19.9} & 57.5{\scriptsize\,$\pm$\,49.9} \\
+\midrule
+SPARE & 80\% & magnitude & 67.4{\scriptsize\,$\pm$\,26.4} & 74.4{\scriptsize\,$\pm$\,2.8} & 68.7{\scriptsize\,$\pm$\,32.9} & 75.3{\scriptsize\,$\pm$\,8.7} & 70.9{\scriptsize\,$\pm$\,31.2} \\
+SPARE & 80\% & SNIP, random batch & 44.2{\scriptsize\,$\pm$\,12.6} & 73.3{\scriptsize\,$\pm$\,3.3} & 70.6{\scriptsize\,$\pm$\,33.7} & 68.7{\scriptsize\,$\pm$\,4.5} & 74.5{\scriptsize\,$\pm$\,28.5} \\
+SPARE & 80\% & SNIP, balanced batch & 54.1{\scriptsize\,$\pm$\,19.5} & 71.2{\scriptsize\,$\pm$\,2.3} & 69.0{\scriptsize\,$\pm$\,32.9} & 73.4{\scriptsize\,$\pm$\,3.0} & 73.2{\scriptsize\,$\pm$\,26.7} \\
+SPARE & 90\% & magnitude & 56.6{\scriptsize\,$\pm$\,32.9} & 74.4{\scriptsize\,$\pm$\,6.3} & 64.6{\scriptsize\,$\pm$\,39.7} & 74.9{\scriptsize\,$\pm$\,6.9} & 66.3{\scriptsize\,$\pm$\,40.9} \\
+SPARE & 90\% & SNIP, random batch & 11.7{\scriptsize\,$\pm$\,18.4} & 60.4{\scriptsize\,$\pm$\,15.0} & 68.5{\scriptsize\,$\pm$\,33.1} & 57.5{\scriptsize\,$\pm$\,6.8} & 69.2{\scriptsize\,$\pm$\,32.9} \\
+SPARE & 90\% & SNIP, balanced batch & 30.6{\scriptsize\,$\pm$\,21.1} & 68.1{\scriptsize\,$\pm$\,5.9} & 67.8{\scriptsize\,$\pm$\,31.3} & 58.5{\scriptsize\,$\pm$\,2.9} & 72.3{\scriptsize\,$\pm$\,31.5} \\
+SPARE & 95\% & magnitude & 32.9{\scriptsize\,$\pm$\,29.2} & 59.7{\scriptsize\,$\pm$\,8.8} & 57.9{\scriptsize\,$\pm$\,50.3} & 66.2{\scriptsize\,$\pm$\,8.9} & 60.6{\scriptsize\,$\pm$\,52.5} \\
+SPARE & 95\% & SNIP, random batch & 1.3{\scriptsize\,$\pm$\,2.3} & 47.7{\scriptsize\,$\pm$\,12.2} & 65.1{\scriptsize\,$\pm$\,44.3} & 41.4{\scriptsize\,$\pm$\,13.6} & 59.4{\scriptsize\,$\pm$\,51.5} \\
+SPARE & 95\% & SNIP, balanced batch & 2.3{\scriptsize\,$\pm$\,4.0} & 43.5{\scriptsize\,$\pm$\,6.7} & 63.4{\scriptsize\,$\pm$\,42.6} & 36.6{\scriptsize\,$\pm$\,7.4} & 60.3{\scriptsize\,$\pm$\,42.4} \\
+\bottomrule
+\end{tabular}

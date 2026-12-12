@@ -24,7 +24,7 @@ power rule, label noise); transfer to slow clients in asynchronous FL; and a sho
    and E3 as a bridge to Method 2. Task B's many policy variants and E3's full grid go to the appendix.
 2. **Team hypothesis not tested directly.** "Subset selection improves WGA by filtering redundant majority examples"
    had no direct control. *Fixed:* added an unweighted random 5% subset and unweighted CRAIG at 0.99 (3 seeds each,
-   `results/taskA/train_ctrl_s*.jsonl`): random filtering gives 0.0 WGA, unweighted CRAIG 18.5 (0.0–46.8). Only a
+   `results/taskA/train_ctrl_s*.jsonl`): random filtering gives 0.0 WGA, unweighted CRAIG 18.4 (0.0–46.8). Only a
    group-aware quota supports the hypothesis.
 3. **Post-hoc design.** `traj_persist`'s threshold was tuned on seeds 0–1 at 5% noise with noise labels visible;
    `spare_disagree` was designed after `traj_persist` failed. Required: label each E2 setting as tuning / held-out /

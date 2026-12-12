@@ -1,0 +1,21 @@
+\begin{tabular}{lccccc}
+\toprule
+Slow-client / server policy & seeds & WGA best val. & WGA, $t\geq55$ & updates (slow) & $\rho_{\text{eff}}^{w}$ \\
+\midrule
+control: majority clients slow & 3 & 89.8{\scriptsize\,$\pm$\,1.5} & 83.2{\scriptsize\,$\pm$\,8.3} & 19 & 0.941 \\
+no fix: minority clients slow & 3 & 2.6{\scriptsize\,$\pm$\,2.1} & 1.0{\scriptsize\,$\pm$\,1.0} & 19 & 0.988 \\
++\,1/rate scaling & 3 & 62.0{\scriptsize\,$\pm$\,3.7} & 44.0{\scriptsize\,$\pm$\,11.1} & 19 & 0.988 \\
++\,group-weighted cache & 3 & 86.5{\scriptsize\,$\pm$\,3.6} & 68.2{\scriptsize\,$\pm$\,4.6} & 19 & 0.988 \\
++\,fewer local steps (slow) & 3 & 85.7{\scriptsize\,$\pm$\,3.0} & 71.1{\scriptsize\,$\pm$\,8.7} & 93 & 0.952 \\
++\,fewer local steps (slow), scaled & 3 & 88.5{\scriptsize\,$\pm$\,1.8} & 78.7{\scriptsize\,$\pm$\,4.2} & 93 & 0.952 \\
++\,fewer local steps (slow), scaled +\, cache & 3 & 88.3{\scriptsize\,$\pm$\,2.0} & 45.3{\scriptsize\,$\pm$\,19.4} & 93 & 0.952 \\
++\,random subset (slow) & 3 & 84.6{\scriptsize\,$\pm$\,3.1} & 67.3{\scriptsize\,$\pm$\,8.4} & 93 & 0.952 \\
++\,strat. random (slow) & 3 & 86.6{\scriptsize\,$\pm$\,3.3} & 60.6{\scriptsize\,$\pm$\,11.8} & 93 & 0.952 \\
++\,GC-FL coreset (slow) & 3 & 76.6{\scriptsize\,$\pm$\,5.3} & 50.0{\scriptsize\,$\pm$\,12.2} & 67 & 0.963 \\
++\,EPIC subset (slow) & 3 & 61.2{\scriptsize\,$\pm$\,5.2} & 20.5{\scriptsize\,$\pm$\,9.6} & 62 & 0.975 \\
++\,strat. random (slow), scaled & 2 & 87.1{\scriptsize\,$\pm$\,0.5} & 32.3{\scriptsize\,$\pm$\,12.5} & 93 & 0.952 \\
++\,GC-FL coreset (slow), scaled & 2 & 42.8{\scriptsize\,$\pm$\,60.5} & 7.8{\scriptsize\,$\pm$\,11.1} & 68 & 0.962 \\
++\,strat. random +\, cache & 2 & 81.7{\scriptsize\,$\pm$\,0.2} & 57.1{\scriptsize\,$\pm$\,22.3} & 93 & 0.952 \\
++\,GC-FL coreset +\, cache & 2 & 85.4{\scriptsize\,$\pm$\,1.1} & 56.2{\scriptsize\,$\pm$\,7.6} & 67 & 0.963 \\
+\bottomrule
+\end{tabular}

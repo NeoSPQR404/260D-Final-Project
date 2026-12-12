@@ -1,0 +1,14 @@
+\begin{tabular}{lcc}
+\toprule
+Group inference & Quota, random picks & Quota, GC-FL \\
+\midrule
+LeNet snapshot 1 ep, SPARE rule & 70.1{\scriptsize\,$\pm$\,14.9} \scriptsize[73, 83, 54] & 71.1{\scriptsize\,$\pm$\,21.8} \scriptsize[83, 84, 46] \\
+LeNet snapshot 1 ep, $p=1$ & 79.0{\scriptsize\,$\pm$\,5.0} \scriptsize[73, 83, 80] & 83.9{\scriptsize\,$\pm$\,0.5} \scriptsize[83, 84, 84] \\
+LeNet snapshot 5 ep, $p=1$ & 36.6{\scriptsize\,$\pm$\,16.9} \scriptsize[55, 33, 22] & 60.6{\scriptsize\,$\pm$\,1.8} \scriptsize[61, 59, 62] \\
+LeNet traj.\ 0--5, SPARE rule & 49.5{\scriptsize\,$\pm$\,41.4} \scriptsize[60, 84, 4] & 48.1{\scriptsize\,$\pm$\,32.9} \scriptsize[48, 81, 15] \\
+LeNet traj.\ 0--5, $p=1$ & 80.8{\scriptsize\,$\pm$\,3.7} \scriptsize[81, 84, 77] & 79.8{\scriptsize\,$\pm$\,1.2} \scriptsize[79, 81, 79] \\
+LeNet traj.\ 0--5, $p$ from snapshot & 71.9{\scriptsize\,$\pm$\,18.7} \scriptsize[81, 84, 50] & 69.2{\scriptsize\,$\pm$\,18.8} \scriptsize[79, 81, 48] \\
+TinyNet traj.\ 0--5, $p=1$ & 75.0{\scriptsize\,$\pm$\,2.5} \scriptsize[75, 78, 73] & 72.7{\scriptsize\,$\pm$\,5.6} \scriptsize[79, 69, 70] \\
+TinyNet traj.\ 0--5, $p$ from snapshot & 25.9{\scriptsize\,$\pm$\,44.8} \scriptsize[0, 78, 0] & 22.9{\scriptsize\,$\pm$\,39.7} \scriptsize[0, 69, 0] \\
+\bottomrule
+\end{tabular}
