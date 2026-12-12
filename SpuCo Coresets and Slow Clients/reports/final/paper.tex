@@ -11,9 +11,13 @@
 \vspace{-2.5em}
 
 \section*{3.3 Method 3: group-aware subset selection}
-\textbf{Problem.} The course's selection rules are group-blind. CRAIG keeps weighted gradient medoids and EPIC drops isolated points as likely poisons. EL2N keeps easy or hard examples. Under a spurious correlation the minority is neither \emph{representative} (it is isolated in gradient space) nor \emph{clean-looking} (it is hard to fit). For the team question, whether subset selection can be combined with SC debiasing or even improve it, our hypothesis was that selection improves WGA by filtering redundant majority examples. We test when this holds, and find that it does only if selection is group-aware, which in turn makes label-free group inference the bottleneck.
+\textbf{Problem.} The team asks whether subset selection can be combined with spurious-correlation (SC) debiasing, or even improve it. The natural hope is that selection raises worst-group accuracy (WGA) by discarding redundant majority examples. But the course's selection rules are group-blind: CRAIG keeps weighted gradient medoids, EPIC drops isolated points as likely poisons, and EL2N keeps easy or hard examples. Under SC the minority is neither \emph{representative} (it is isolated in gradient space) nor \emph{clean-looking} (it is hard to fit), so each rule has a reason to lose it. We test three hypotheses.
+\textbf{H1:} group-blind selection fails under SC.
+\textbf{H2:} a per-group quota over \emph{inferred} groups matches full-data SPARE with 2--5\% of the data.
+\textbf{H3:} the quota is then only as good as label-free group inference.
+In short, all three hold: selection helps only when it is group-aware, and that moves the bottleneck to group inference.
 
-\textbf{Coverage and mass.} For a weighted subset $(S,w)$ we measure \emph{coverage}, the share of minority examples in $S$, and \emph{mass}, $M(S,w)=\sum_{i\in S\cap\text{min}}w_i/\sum_{i\in S}w_i$. A subset is useful only if both are high: mass decides how much the minority counts, and coverage decides how many distinct minority examples carry that mass.
+\textbf{Coverage and mass.} For a weighted subset $(S,w)$ we measure \emph{coverage}, the fraction of all minority training examples that $S$ contains, and \emph{mass}, $M(S,w)=\sum_{i\in S\cap\text{min}}w_i/\sum_{i\in S}w_i$. A subset is useful only if both are high: mass decides how much the minority counts in the loss, and coverage decides how many distinct minority examples carry that mass.
 (i)~\emph{CRAIG restores the bias.} CRAIG weights medoid $j$ by the size $\gamma_j$ of its Voronoi cell, so $\sum_j\gamma_j=n_c$ per class. If cells are group-pure (minority gradients are isolated, so they form their own cells), the minority mass equals the full-data minority rate $1-\rho$ exactly, however many minority medoids are picked.
 (ii)~\emph{EPIC deletes them.} Isolated points have cells of size 1 and are dropped, and under SC these are mostly minority examples.
 (iii)~\emph{Fix: a quota.} We cluster each class's 1-epoch softmax outputs with SPARE (no group labels), giving cells $(c,k)$. We then select under a partition matroid with an equal budget per cell, water-filling unused budget into larger cells. Inside a cell we pick either at random (\emph{stratified random}) or by greedy facility location (\emph{GC-FL}). Each pick is weighted by $\gamma_j\cdot 1/|\text{cell}|^{p}$ (SPARE's upsampling, Eq.~1). Facility location is separable across cells, so per-cell greedy keeps the $(1-1/e)$ guarantee for the whole matroid-constrained objective.
@@ -23,23 +27,23 @@
 (E2)~\emph{Label noise:} a flipped label keeps its original colour, so it sits in a minority cell. We test two label-free filters, applied only inside SPARE's minority clusters. \texttt{traj\_persist} drops an example if one class other than its label keeps probability $>0.8$ at every checkpoint in epochs 2--5. \texttt{spare\_disagree} drops an example if a 3-epoch SPARE-debiased model mispredicts its label at its last two epochs.
 (FL)~\emph{Slow clients:} in Method~1's asynchronous setting, the slow minority clients do less work per round (a local coreset or fewer local steps), GreeDi-style local selection.
 
-\textbf{Setup.} SpuCoMNIST (Method~1's notation), LeNet, SGD (lr $10^{-2}$, momentum 0.9). Every subset is trained for the SGD steps of 20 full-data epochs (\emph{equal steps}), and we report test WGA at the best validation-WGA checkpoint. Group labels are used only for model selection, diagnostics and oracle rows. We train at $\rho=0.99$, where full-data ERM collapses, and at $\rho=0.95$. Mean $\pm$ sd over 5 seeds for the headline rows and 3 otherwise; CPU only (PyTorch MPS crashed on macOS 14).
+\textbf{Setup.} SpuCoMNIST (Method~1's notation), LeNet, SGD (lr $10^{-2}$, momentum 0.9). Every subset is trained for the SGD steps of 20 full-data epochs (\emph{equal steps}), and we report test WGA at the best validation-WGA checkpoint. Group labels are used only for model selection, diagnostics and oracle rows. We train at $\rho=0.99$, where full-data ERM collapses, and at $\rho=0.95$. Mean $\pm$ sd over 5 seeds for the headline rows and 3 otherwise.
 
 \section*{4.3 Method 3: results}
-\textbf{Diagnostics: group-blind selection fails in two different ways} (Figure~\ref{fig:diag}). At $\rho=0.99$ and a 5\% budget, CRAIG keeps 46\% of all minority examples (random: 5.5\%). Its weights give them back 1.0\% of the mass, exactly the base rate, as predicted by (i). EPIC's filter is 77\% minority among the points it drops ($\rho=0.95$, 5\% medoids; base rate 5\%), and EL2N-easy leaves all 20 minority groups empty. The quota keeps 100\% of the inferred minority, and with SPARE weights its minority mass is 80\%.
+\textbf{Diagnostics: group-blind selection fails in two different ways} (Figure~\ref{fig:diag}). At $\rho=0.99$ and a 5\% budget, CRAIG keeps 46\% of all minority examples (random: 5.5\%). Its weights give them back 1.0\% of the mass, exactly the base rate, as predicted by (i). So CRAIG fails on \emph{mass}. EPIC and EL2N fail on \emph{coverage}: 77\% of the points EPIC drops are minority ($\rho=0.95$, 5\% medoids; base rate 5\%), and EL2N-easy leaves all 20 minority groups empty. The quota keeps every minority example from a 2\% budget on, and its mass is high even before reweighting (20\% at 5\%, $20\times$ the base rate; 80\% with SPARE weights).
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=0.85\linewidth]{figs/coverage_mass.pdf}
-\vspace{-0.5em}
-\caption{Coverage (left: share of minority examples kept) and mass (right: minority share of the weight under each method's own weights) vs.\ budget, $\rho=0.99$, 1-epoch warm-up, 5 seeds (EL2N-easy keeps none, so it is off the log axis). CRAIG keeps many minority points but exactly the base-rate mass; EPIC and EL2N-easy lose the points. The quota's mass is shown before SPARE reweighting (with it: 80\%).}
+\includegraphics[width=0.9\linewidth]{figs/coverage_mass.pdf}
+\vspace{-0.6em}
+\caption{Coverage (left: \% of all minority examples kept) and mass (right, log scale: minority share of the weight under each method's own weights) vs.\ budget, $\rho=0.99$, 1-epoch warm-up, 5 seeds. CRAIG keeps up to 61\% of the minority but its weights pin the mass at the 1\% base rate; EPIC and EL2N-easy lose the points (EL2N-easy keeps none, so it is off the log axis). The quota keeps them all and lifts the mass with or without SPARE weights.}
 \label{fig:diag}
 \vspace{-0.8em}
 \end{figure}
 
-\textbf{Training: the quota matches full-data SPARE with a small fraction of the data} (Table~\ref{tab:main}, Figure~\ref{fig:budget}). At $\rho=0.99$, all SPARE-weighted subsets have the same ${\approx}80\%$ minority mass, but Random+SPARE spreads it over only 27 distinct minority examples and gets 0.3 WGA. CRAIG+SPARE covers 223 of them and gets 44.6. The quota covers all 483 and gets 72.2, on par with full-data SPARE (68.2), at every budget from 1\% to 20\%. At $\rho=0.95$, where the minority is 5$\times$ larger, the quota needs 5\% to match full-data SPARE (90.3 vs 86.8); at 1--2\% it reaches 74--82. Without model selection the picture is the same: at the final checkpoint the quota keeps 71.6, against 62.8 for full-data SPARE. Two ablations explain the ingredients:
-\emph{Does selection alone debias?} With uniform weights the quota still reaches 66.5 at 0.2 mass, while a random 5\% subset (0.0) and unweighted CRAIG (18.4) do not. So the team hypothesis holds only for a quota over inferred groups: filtering majority examples \emph{at random} keeps the bias.
-\emph{Selection or weights?} GC-FL trails stratified random (58.1 vs 72.2). Keeping GC-FL's picks but giving them uniform within-cell weights closes the gap (71.2): facility location's medoid weights pile the majority mass onto a few typical images. Even facility location within the \emph{true} groups gives only 55.6. Facility location helps only when the budget binds ($\rho=0.95$, 2\%: 82.3 vs 79.1, a hint given the spread).
+\textbf{Training: the quota matches full-data SPARE with a small fraction of the data} (Table~\ref{tab:main}, Figure~\ref{fig:budget}). Reweighting alone is not enough. At $\rho=0.99$ and 5\%, every SPARE-weighted subset has the same ${\approx}80\%$ minority mass, and coverage decides the outcome: Random+SPARE spreads that mass over only 27 distinct minority examples and gets 0.3 WGA, CRAIG+SPARE covers 223 and gets 44.6, and the quota covers all 483 and gets 72.2, against 68.2 for full-data SPARE. The quota stays at or above full-data SPARE at every budget from 1\% to 20\% (70.6--77.0). At $\rho=0.95$, where the minority is $5\times$ larger and a small budget can no longer hold all of it, the quota needs 5\% to match full-data SPARE (90.3 vs 86.8) and reaches 74--82 at 1--2\%. The ranking does not depend on model selection: at the final checkpoint the quota keeps 71.6, against 62.8 for full-data SPARE. Two ablations isolate the ingredients.
+\emph{Does selection alone debias?} Yes, if it is group-aware. With uniform weights (20\% mass) the quota still reaches 66.5, while a random 5\% subset (0.0) and unweighted CRAIG (18.4) do not. This is the direct test of the team hypothesis: discarding majority examples helps only when the discarding follows inferred groups.
+\emph{Is it the picks or the weights?} The weights. GC-FL trails stratified random (58.1 vs 72.2), but keeping GC-FL's picks with uniform within-cell weights closes the gap (71.2): facility location's medoid weights pile the majority mass onto a few typical images. Even facility location within the \emph{true} groups gives only 55.6. Smarter picks help only when the budget binds ($\rho=0.95$, 2\%: 82.3 vs 79.1, within the spread).
 
 \begin{table}[h]
 \centering\footnotesize
@@ -53,7 +57,7 @@
 \centering
 \includegraphics[width=0.9\linewidth]{figs/budget.pdf}
 \vspace{-0.8em}
-\caption{WGA vs.\ budget (mean $\pm$ sd, 3--5 seeds). The quota is flat from 1\% to 20\%; weighting a random or CRAIG subset with SPARE is not enough.}
+\caption{Test WGA vs.\ budget (mean $\pm$ sd, 3--5 seeds; dashed: full-data SPARE). At $\rho=0.99$ the quota (blue) is flat and at or above full-data SPARE from 1\% to 20\%; at $\rho=0.95$ it reaches it at 5\%. Giving a random or CRAIG subset the same SPARE weights is not enough: they lack coverage.}
 \label{fig:budget}
 \vspace{-0.8em}
 \end{figure}
@@ -64,18 +68,18 @@ The quota works when its cells are right, and the cells come from label-free inf
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=0.5\linewidth]{figs/e1_recall_vs_warmup.png}
+\includegraphics[width=0.48\linewidth]{figs/e1_recall.pdf}
 \vspace{-0.6em}
-\caption{Minority recall of SPARE clusters vs.\ snapshot time (solid) and with the 0--5 epoch trajectory (dashed); 3 seeds.}
+\caption{E1, $\rho=0.95$: minority recall of SPARE clusters vs.\ snapshot time (solid) and with the 0--5 epoch trajectory (dashed); 3 seeds. At $\rho=0.99$ LeNet's recall stays $\geq94\%$ at every snapshot (Table~\ref{tab:e1recall}).}
 \label{fig:e1}
 \vspace{-0.8em}
 \end{figure}
 
-\textbf{E2, label noise impersonates the minority, and no filter is safe everywhere} (Table~\ref{tab:e2}). At $\rho=0.95$ with 5\% flipped labels, about 99\% of the noisy examples land in SPARE's minority clusters and take 41\% of its weight. Full-data SPARE falls from 88.0 to 67.7. A standard loss-GMM filter removes 100\% of the minority (0 WGA), because noise and minority are both ``hard''. \texttt{traj\_persist} (tuned at 5\% noise) helps on held-out settings at $\rho\le0.97$, though little at 10\% noise, where fewer flipped labels pass its fixed 0.8 confidence threshold (37\% of the noise removed vs.\ 69\% at 5\%). It fails at $\rho=0.99$: ERM never learns the minority's digit there, so minority examples look exactly like noise, the filter deletes 84--90\% of them, and WGA falls to 0. \texttt{spare\_disagree}, designed \emph{after} that failure, is safe (it removes nothing without noise, and 49.4 vs 45.1 at $\rho=0.99$). On held-out data the two filters trade places: \texttt{spare\_disagree} wins on a new noise draw (82.0 vs 75.7) and loses at $\rho=0.97$, 3\% (67.0 vs 74.8). Separating noise from the minority when they look alike remains open.
+\textbf{E2, label noise impersonates the minority, and no filter is safe everywhere} (Table~\ref{tab:e2}). A flipped label keeps its original colour, so to a label-free method it looks exactly like a minority example. At $\rho=0.95$ with 5\% flipped labels, about 99\% of the noisy examples land in SPARE's minority clusters and take 41\% of its weight, and full-data SPARE falls from 88.0 (clean data, same runs) to 67.7. The standard fix fails: a loss-GMM filter (DivideMix-style) removes 99\% of the noise but also 100\% of the minority (0 WGA in every run), because both are ``hard''. \texttt{traj\_persist} (tuned at 5\% noise) helps on held-out settings at $\rho\le0.97$, though little at 10\% noise, where fewer flipped labels pass its fixed 0.8 confidence threshold (37\% of the noise removed vs.\ 69\% at 5\%). It fails at $\rho=0.99$: ERM never learns the minority's digit there, so minority examples look exactly like noise, the filter deletes 84--90\% of them, and WGA falls to 0. \texttt{spare\_disagree}, designed \emph{after} that failure, is safe (it removes nothing without noise, and 49.4 vs 45.1 at $\rho=0.99$). On held-out data the two filters trade places: \texttt{spare\_disagree} wins on a new noise draw (82.0 vs 75.7) and loses at $\rho=0.97$, 3\% (67.0 vs 74.8). Separating noise from the minority when they look alike remains open.
 
 \begin{table}[h]
 \centering\small
-\caption{E2: full-data SPARE WGA (\%) with noise filters, 3--5 seeds. With a 5\% quota the pattern is the same. Status of \texttt{traj\_persist}: T = tuned there, H = held out; \texttt{spare\_disagree} was designed after the $\rho=0.99$ failure.}
+\caption{E2: full-data SPARE WGA (\%) with label-noise filters, SPARE power $p=1$, 3--5 seeds; oracle = true noisy labels removed. With a 5\% quota the pattern is the same (Table~\ref{tab:e2full}). Status of \texttt{traj\_persist}: T = tuned there, H = held out; \texttt{spare\_disagree} was designed after the $\rho=0.99$ failure.}
 \label{tab:e2}
 \begin{tabular}{lccccc}
 \toprule
@@ -93,18 +97,21 @@ Setting ($\rho$, noise) & status & no filter & \texttt{traj\_persist} & \texttt{
 \vspace{-0.5em}
 \end{table}
 
-\textbf{Transfer to asynchronous FL: less work beats smarter work.} Method~1 showed that slow minority clients erase group robustness; we ask whether selection on those clients helps. In Method~1's hard setting ($\rho=0.95$; all minority data on clients 0--1, which are $5\times$ slower), federated SPARE alone collapses to 2.6 WGA. Its clusters stay pure: minority recall is $\geq98\%$ for any inference time from $t=2$ to 20, with snapshot or trajectory features. So, unlike the central E1 setting, the bottleneck here is update imbalance, not inference. Letting the slow clients do less work restores frequent updates: fewer local steps with a scaled loss gives 88.5 at the best checkpoint and 78.7 averaged over $t\geq55$ (no model selection), against 86.5 and 68.2 for Method~1's group-weighted cache (3 seeds). A local GC-FL coreset is worse (76.6 and 50.0): computing it costs the slow clients a forward pass over their data, so they send 67 updates instead of 93. An EPIC-style local subset drops minority mass again (61.2 and 20.5).
+\textbf{Transfer to asynchronous FL: less work beats smarter work.} Method~1 showed that slow minority clients erase group robustness; we ask whether selection on those clients helps. In Method~1's hard setting ($\rho=0.95$; all minority data on clients 0--1, which are $5\times$ slower), federated SPARE alone collapses to 2.6 WGA (Table~\ref{tab:taskB}). Its clusters stay pure: minority recall is $\geq98\%$ for any inference time from $t=2$ to 20, with snapshot or trajectory features (Table~\ref{tab:fedspare}). So, unlike the central E1 setting, the bottleneck here is update imbalance, not inference. Letting the slow clients do less work restores frequent updates: fewer local steps with a scaled loss gives 88.5 at the best checkpoint and 78.7 averaged over $t\geq55$ (no model selection), against 86.5 and 68.2 for Method~1's group-weighted cache (3 seeds). A local GC-FL coreset is worse (76.6 and 50.0): computing it costs the slow clients a forward pass over their data, so they send 67 updates instead of 93. An EPIC-style local subset drops minority mass again (61.2 and 20.5).
 
-\textbf{Bridge to Method 2: data for pruning.} After pruning 90\% of an ERM LeNet's weights by magnitude ($\rho=0.95$), fine-tuning on a 5\% quota subset over \emph{inferred} groups gives 80.4 $\pm$ 12.0 WGA. Fine-tuning on all data gives 72.3 and on a random 5\% subset 62.2. This matches Method~2's finding with \emph{true} groups, where group-balanced fine-tuning on 5\% of the data lifts an unpruned LeNet-5 from 4.5 to 73.2 WGA at $\rho=0.995$: the fine-tuning data matters more than the pruning, and inferred groups can supply it. The large spread comes from one seed whose SPARE clusters are impure: inference is again the weak link.
+\textbf{Bridge to Method 2: data for pruning.} After pruning 90\% of an ERM LeNet's weights by magnitude ($\rho=0.95$), one epoch of fine-tuning on a 5\% quota subset over \emph{inferred} groups gives 80.4 $\pm$ 12.0 WGA: as good as fine-tuning on all data with SPARE weights (81.8) at 5\% of the cost, and better than all data unweighted (72.3) or a random 5\% subset (62.2). This mirrors Method~2's finding with \emph{true} groups, where group-balanced fine-tuning on 5\% of the data lifts an unpruned LeNet-5 from 4.5 to 73.2 WGA at $\rho=0.995$: the fine-tuning data matters more than the pruning, and inferred groups can supply it. The large spread comes from one seed whose SPARE clusters are impure (E3 uses SPARE's default power rule), so inference is again the weak link; across all 18 sparsity and score settings the quota stays within 6 points of full data with SPARE weights (Table~\ref{tab:e3}).
 
 \textbf{Hypothesis verdicts.}
 \textbf{H1} (group-blind selection fails): \emph{confirmed, with a twist}. CRAIG fails on mass, not coverage; EPIC and EL2N-easy fail on coverage.
-\textbf{H2} (a quota over inferred groups matches full-data SPARE at 2--5\%): \emph{confirmed}, from 1\% at $\rho=0.99$ and from 5\% at $\rho=0.95$. The quota alone debiases most of the way. The team hypothesis holds only in this group-aware form.
-\textbf{H3} (the quota is only as good as group inference): \emph{confirmed}. Warm-up timing, the power rule and label noise each move WGA by 20--70 points, more than the choice of selection rule. Trajectories fix timing; no filter fixes noise in every regime.
+\textbf{H2} (a quota over inferred groups matches full-data SPARE at 2--5\%): \emph{confirmed at $\rho=0.99$, where it holds from 1\%; at $\rho=0.95$ only from 5\%}, because a smaller budget cannot hold the larger minority. Even unweighted, the quota debiases most of the way, so the team hypothesis holds in this group-aware form.
+\textbf{H3} (the quota is only as good as group inference): \emph{confirmed}. Warm-up timing, the power rule and label noise each move WGA by 20--70 points, more than any choice of selection rule. Trajectories fix timing; no filter fixes noise in every regime.
 
 \section*{5 Conclusion: subset selection}
-Can subset selection be combined with SC debiasing, or even improve it? Yes, but only if it is group-aware: with 5\% of the data at $\rho=0.99$, a quota over inferred groups reaches 72.2 WGA against 68.2 for full-data SPARE (71.6 vs.\ 62.8 at the final checkpoint). Group-blind coresets copy the bias through their weights, and robust-training filters delete the minority. A per-cell quota over label-free SPARE clusters matches full-data SPARE with 1\% ($\rho=0.99$) to 5\% ($\rho=0.95$) of the data, and even without reweighting it removes most of the bias. Its weak point is the one shared with Method~1: label-free group inference. A later snapshot, SPARE's power rule or label noise each break it. Trajectory features repair the first, while noise that looks like the minority (at $\rho=0.99$) is still unsolved. In asynchronous FL the inference itself survives, and the cheapest fix is to give slow clients less work rather than a smarter subset.
-\textbf{Limitations and next steps.} One synthetic dataset (next: Waterbirds, CelebA). Model selection uses group-labelled validation data (final-checkpoint WGA, Table~\ref{tab:main}, gives the same conclusions). Mostly 3 seeds. The noise filters were tuned or designed with results in view (Table~\ref{tab:e2}). Simulated FL time ignores communication. Next steps: a power-rule-free SPARE; a noise filter for the noise $\approx$ minority regime; communication cost of local selection; more seeds.
+Can subset selection be combined with SC debiasing, or even improve it? Yes, but only if it is group-aware. With 5\% of the data at $\rho=0.99$, a quota over label-free SPARE groups reaches 72.2 WGA, against 68.2 for full-data SPARE (71.6 vs.\ 62.8 without model selection). Group-blind rules fail in two ways: coresets keep minority points but their weights restore the bias (mass), and robust-training filters delete the minority (coverage). Three lessons follow.
+(1)~\emph{Debiasing needs both mass and coverage}: reweighting a subset that holds few distinct minority examples does not work, whatever the weights.
+(2)~\emph{Simple beats clever inside a group}: random picks with flat weights match or beat facility location, whose medoid weights re-concentrate the mass.
+(3)~\emph{The bottleneck moves to group inference}, the weak point shared with Method~1. Trajectory features repair its timing; SPARE's power rule and label noise that looks like the minority (at $\rho=0.99$) remain open. In asynchronous FL the inference itself survives, and the cheapest fix is less work for slow clients, not a smarter subset.
+\textbf{Limitations.} One synthetic dataset with a colour shortcut. Model selection uses group-labelled validation data, though final-checkpoint WGA gives the same ranking (Table~\ref{tab:main}). Mostly 3 seeds, with several rows dominated by one seed whose group inference fails. The noise filters were tuned or designed with results in view (Table~\ref{tab:e2}), and the noise is symmetric. Simulated FL time ignores communication. \textbf{Next steps:} Waterbirds and CelebA; a power-rule-free SPARE; a noise filter for the noise $\approx$ minority regime; the communication cost of local selection.
 
 \section*{Contribution}
 \textbf{Xiaomeng Xu:} all of Method 3 --- design, implementation, experiments, analysis and writing. Specifically:
@@ -138,7 +145,7 @@ All tables below are generated from \texttt{results/**/*.jsonl} by \texttt{analy
 \end{table}
 
 \begin{table}[h]\centering\scriptsize
-\caption{E1: minority recall (\%) of SPARE-style clusters by grouping features, no label noise, 3 seeds.}
+\caption{E1: minority recall (\%) of SPARE-style clusters by grouping features, no label noise, 3 seeds.}\label{tab:e1recall}
 \input{gen/tab_e1_recall.tex}
 \end{table}
 
@@ -148,7 +155,7 @@ All tables below are generated from \texttt{results/**/*.jsonl} by \texttt{analy
 \end{table}
 
 \begin{table}[h]\centering\scriptsize
-\caption{E2: test WGA (\%) with noise filters, full data and 5\% quota, SPARE power $p=1$. Status refers to \texttt{traj\_persist} (T = threshold tuned there, H = held out); \texttt{spare\_disagree} was designed after the held-out failures, so only $\rho=0.97$/3\% is held out for it. On a new noise draw \texttt{spare\_disagree} does better than \texttt{traj\_persist}.}
+\caption{E2: test WGA (\%) with noise filters, full data and 5\% quota, SPARE power $p=1$. Status refers to \texttt{traj\_persist} (T = threshold tuned there, H = held out); \texttt{spare\_disagree} was designed after the held-out failures, so only $\rho=0.97$/3\% is held out for it. On a new noise draw \texttt{spare\_disagree} does better than \texttt{traj\_persist}.}\label{tab:e2full}
 \input{gen/tab_e2_full.tex}
 \end{table}
 
@@ -163,17 +170,17 @@ All tables below are generated from \texttt{results/**/*.jsonl} by \texttt{analy
 \end{figure}
 
 \begin{table}[h]\centering\scriptsize
-\caption{Slow clients in asynchronous FL ($\rho=0.95$, minority data on clients 0--1, $5\times$ slower). Best-validation WGA, mean WGA over $t\geq55$ (no model selection), updates per slow client, weighted effective correlation. ``Scaled'' = loss scaled by the inverse subset fraction.}
+\caption{Slow clients in asynchronous FL ($\rho=0.95$, minority data on clients 0--1, $5\times$ slower). Best-validation WGA, mean WGA over $t\geq55$ (no model selection), updates per slow client, weighted effective correlation. ``Scaled'' = loss scaled by the inverse subset fraction.}\label{tab:taskB}
 \input{gen/tab_taskB.tex}
 \end{table}
 
 \begin{table}[h]\centering\scriptsize
-\caption{Federated SPARE inference timing: minority recall (\%) vs.\ inference time $t$, snapshot vs.\ trajectory features, 3 seeds. At $t=1$ no client update has arrived yet, so both use the initial model; majority-slow runs start at $t=2$.}
+\caption{Federated SPARE inference timing: minority recall (\%) vs.\ inference time $t$, snapshot vs.\ trajectory features, 3 seeds. At $t=1$ no client update has arrived yet, so both use the initial model; majority-slow runs start at $t=2$.}\label{tab:fedspare}
 \input{gen/tab_fedspare.tex}
 \end{table}
 
 \begin{table}[h]\centering\scriptsize
-\caption{E3: test WGA (\%) after global unstructured pruning and one epoch of fine-tuning (best-validation checkpoint), $\rho=0.95$, 3 seeds. Quota 5\% = stratified over SPARE clusters with SPARE weights.}
+\caption{E3: test WGA (\%) after global unstructured pruning and one epoch of fine-tuning (best-validation checkpoint), $\rho=0.95$, 3 seeds. Quota 5\% = stratified over SPARE clusters with SPARE weights.}\label{tab:e3}
 \input{gen/tab_e3.tex}
 \end{table}
 
