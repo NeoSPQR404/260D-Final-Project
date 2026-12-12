@@ -1,0 +1,19 @@
+# datasets and caches (rebuild with spuco_data.py and final_experiments/build_data.py)
+data/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# run state written by final_experiments/run_queue.py
+final_experiments/claims/
+final_experiments/progress/
+final_experiments/logs/
+final_experiments/smoke/
+final_experiments/STOP
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.bbl
+report/*.blg
+report/*.out
+report/*.fls
+report/*.fdb_latexmk

@@ -1,0 +1,486 @@
+\documentclass{article}
+
+% NeurIPS 2025 style in camera-ready layout; the footer notice is replaced with the course line below.
+\usepackage[final]{neurips_2025}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts,amsmath,amssymb}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont=bf]{caption}
+\captionsetup[table]{position=top,skip=4pt}
+
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt,leftmargin=1.4em}
+
+\makeatletter
+\renewcommand{\@noticestring}{CS 260D: Large-Scale Machine Learning, UCLA, Fall 2026. Final project report.}
+\makeatother
+
+\newcommand{\reff}{\rho_{\mathrm{eff}}}
+\newcommand{\reffw}{\rho^{w}_{\mathrm{eff}}}
+\newcommand{\pmsd}[2]{#1{\scriptsize$\,\pm\,$#2}}
+\newcommand{\x}{$\times$}
+
+\title{Minimizing the Effects of Spurious Correlations:\\Can Federated Learning, Pruning and Subset Selection Help?}
+
+\author{%
+  Dylan Louie\qquad Xiaomeng Xu\qquad Lavin Ma\qquad Neo Mao\qquad Joshua Li \\
+  \normalfont Department of Computer Science, University of California, Los Angeles
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Spurious correlations (SC) let a network fit a simple non-causal feature, such as a background colour, before the core feature, so it fails on the minority groups where the two disagree.
+SC debiasing is evaluated almost exclusively centrally, with all of the data and a full-capacity model.
+We ask how three techniques for scaling training---federated learning (FL), pruning and data subset selection---interact with SC, and whether each can be combined with SC debiasing. On SpuCoMNIST:
+(i)~In asynchronous FL, minority data on slow clients makes the server train on a more correlated distribution: our federated SPARE, which infers groups without labels from aggregatable sums and counts, falls from 90.1\% to 7.6\% worst-group accuracy (WGA). Client-fair aggregators (FedBuff, FedStaleWeight, ACE, FedAU) do not restore it; a client cache weighted by inferred group mass recovers 85.6\%, and a weighted effective correlation predicts WGA across 171 runs (Spearman $-0.86$ vs.\ $-0.64$ for update counts).
+(ii)~Pruning plus fine-tuning preserves group robustness under moderate correlation but cannot repair it under extreme correlation (worst group 0\% for every variant); last-layer retraining lifts minority accuracy by 12--16 points, not the worst group.
+(iii)~CRAIG down-weights and EPIC deletes the minority, while a per-group quota over SPARE-inferred groups matches full-data SPARE (70.8\% vs.\ 69.3\% WGA) with 5\% of the data.
+In Methods 1 and 3, the quality of label-free group inference is the bottleneck.
+\end{abstract}
+
+% =====================================================================================
+\section{Introduction}
+\label{sec:intro}
+
+When a feature that does not cause the label is simpler, larger or less variable than the core feature, gradient descent learns it first, and the model fails on the \emph{minority groups} where the spurious feature disagrees with the label \citep{sagawa2020groupdro,yang2024spare}.
+Group-aware training mitigates this, with group labels \citep{sagawa2020groupdro} or with groups inferred from an early model \citep{liu2021jtt,yang2024spare,deng2023pde}, and SpuCo \citep{joshi2023spuco} benchmarks these methods---but nearly always on one machine, with all of the data and a full-capacity model.
+
+Scaled-up training breaks these assumptions.
+\emph{Federated learning} keeps data on devices, so no party sees the full distribution, and asynchronous FL lets fast devices contribute more updates than slow ones.
+\emph{Pruning} removes parameters, and the low-magnitude weights it removes first might be exactly the ones that encode the later-learned core feature \citep{hooker2019forget}.
+\emph{Subset selection} keeps a small, representative part of the data, and minority examples are by definition not representative.
+We study each technique on SpuCoMNIST and combine it with SC debiasing. Our hypotheses were that FL struggles when client data is skewed toward local shortcuts, that pruning degrades minority accuracy by removing low-norm core features, and that subset selection improves WGA by filtering redundant majority examples. The first was confirmed in a sharper form than expected; the other two were largely refuted. Contributions:
+\begin{itemize}
+\item \textbf{Method 1: group-robust asynchronous FL} (\S\ref{sec:m1}, \S\ref{sec:e1}). Asynchrony with minority data on slow clients erases group robustness; an \emph{effective spurious correlation} predicts WGA across 171 runs; \emph{federated SPARE} with a cache weighted by inferred group mass fixes it where five client-fair baselines fall short.
+\item \textbf{Method 2: pruning under SC} (\S\ref{sec:m2}, \S\ref{sec:e2}). Across correlation strengths, two architectures and four schemes, fine-tuned pruning neither causes nor fixes shortcut reliance; last-layer retraining helps minority accuracy, not the worst group.
+\item \textbf{Method 3: group-aware subset selection} (\S\ref{sec:m3}, \S\ref{sec:e3}). A per-group budget over SPARE-inferred groups matches full-data SPARE with 5\% of the data where CRAIG and EPIC fail; impure groups are the main failure mode, and we test three fixes.
+\end{itemize}
+
+% =====================================================================================
+\section{Related work}
+\label{sec:related}
+
+\textbf{Spurious correlations and group robustness.}
+GroupDRO \citep{sagawa2020groupdro} minimizes the worst-group loss given group labels; JTT \citep{liu2021jtt} upweights an early model's errors; SPARE \citep{yang2024spare} clusters an early model's outputs per class and balances the clusters; PDE \citep{deng2023pde} grows training data from a balanced core; DFR \citep{kirichenko2023dfr} retrains only the last layer on balanced data. SpuCo \citep{joshi2023spuco} provides SpuCoMNIST with controllable correlation strength and spurious-feature magnitude.
+
+\textbf{Spurious correlations in federated learning.}
+FedBEAL \citep{xu2023fedbeal} learns bias-eliminating augmentations, FedSRCVaR \citep{papadaki2024fedsrcvar} optimizes a CVaR objective without group labels, FedDiverse \citep{nemeth2025feddiverse} selects clients by estimated spurious correlation, and FGDRO \citep{guo2024fgdro} runs group DRO with known groups. All are synchronous, and none infers groups by clustering across clients.
+
+\textbf{Participation imbalance in asynchronous FL.}
+FedAsync \citep{xie2019fedasync} mixes each arriving model with a staleness-decayed weight and FedBuff \citep{nguyen2022fedbuff} buffers updates. FedStaleWeight \citep{ma2024fedstaleweight} upweights slow clients by their staleness, FedAU \citep{wang2024fedau} corrects for unknown participation rates, and MIFA, CA2FL and ACE \citep{gu2021mifa,wang2024ca2fl,chang2025ace} cache every client's latest update (ACE calls the bias \emph{heterogeneity amplification}). These make each \emph{client} count fairly and report average accuracy; we ask whether that restores the \emph{groups} inside slow clients. Hogwild \citep{recht2011hogwild} is the one-step limit.
+
+\textbf{Pruning.}
+Magnitude pruning \citep{han2015pruning} removes small weights and SNIP \citep{lee2019snip} scores connections at initialization; \citet{hooker2019forget} show that pruning hurts rare, atypical examples most.
+
+\textbf{Subset selection.}
+CRAIG \citep{mirzasoleiman2020craig} selects weighted gradient medoids, EPIC \citep{yang2022epic} drops isolated points as likely poisons, CRUST \citep{mirzasoleiman2020crust} filters noisy labels, and S2L \citep{yang2024s2l} clusters a small proxy's training trajectories. DRoP \citep{vysogorets2025drop} sets data-pruning quotas per \emph{class}; we set them per \emph{inferred group}.
+
+% =====================================================================================
+\section{Methods}
+\label{sec:method}
+
+\textbf{Setting and notation.}
+An example is $(x,y,s)$ with class $y\in[C]$ and spurious attribute $s\in[C]$; its group is $g=(y,s)$. In SpuCoMNIST, $C=5$ classes (digit pairs) each have a matching background colour, and a fraction $\rho$ of each class carries its own colour (the \emph{majority} group). The remaining $1-\rho$ is split over the other four colours, which form the 20 \emph{minority} groups. We report worst-group accuracy $\mathrm{WGA}=\min_g \mathrm{Acc}_g$ on a test set balanced over the 25 groups, together with the mean accuracy over minority groups.
+
+\textbf{SPARE recap.}
+SPARE \citep{yang2024spare} trains briefly with ERM and then, for each class $c$, clusters the model's softmax outputs with $k$-means, choosing $k\in\{2,\dots,5\}$ by silhouette score. An example $i$ in cluster $C(i)$ gets the weight
+\begin{equation}
+w_i \;=\; \frac{|C(i)|^{-p_{c}}}{\sum_{j:\,y_j=c}|C(j)|^{-p_{c}}},\qquad c=y_i,\quad p_c=\begin{cases}1 & \text{silhouette}\ge 0.9\\ 2&\text{otherwise,}\end{cases}
+\label{eq:spare}
+\end{equation}
+so every class has total weight 1 and small clusters (the inferred minority groups) are upsampled. Training then continues with weighted sampling. Methods~1 and~3 build on these weights.
+
+% -------------------------------------------------------------------------------------
+\subsection{Method 1: federated SPARE with group- and rate-aware asynchronous aggregation}
+\label{sec:m1}
+
+\textbf{Problem.}
+Client $k$ holds $n_k$ examples, $m_k$ of them minority, and needs $f_k$ time units per local epoch, so over a horizon $T$ it sends $u_k\approx T/f_k$ updates, each applied on arrival. If the minority sits on slow clients, the update stream is more correlated than the data, which we measure with the \emph{effective spurious correlation}
+\begin{equation}
+\reff \;=\; 1-\frac{\sum_k u_k\, m_k}{\sum_k u_k\, n_k}.
+\label{eq:reff}
+\end{equation}
+With $\rho=0.95$ and all minority examples on 2 of 10 clients that are 5\x{} slower, they send 19 updates each against 97 for the others, and $\reff=0.988$ (0.941 if two majority-only clients are slow).
+
+\textbf{Federated SPARE.}
+Running SPARE separately on each client fails: eight clients hold no minority data at all, and the two that do see minority examples as about a fifth of their data rather than 5\%, so local cluster sizes mis-weight the groups. We instead cluster globally with \emph{federated Lloyd iterations}. After a short warm-up (one FedAvg round, or 2 time units in the asynchronous runs), each client computes the global model's softmax outputs on its data. For each class, the server broadcasts centroids $\mu_{c,l}$, client $k$ returns per-centroid sums $S_{k,c,l}$ and counts $N_{k,c,l}$, and the server updates $\mu_{c,l}\leftarrow\sum_k S_{k,c,l}/\sum_k N_{k,c,l}$. A simplified silhouette (distance to own vs.\ nearest other centroid) is aggregated in the same way to choose $k$. Clients then label their own examples and compute Eq.~\eqref{eq:spare} with the \emph{global} cluster sizes. Only sums and counts leave a client, so the protocol is compatible with secure aggregation \citep{bonawitz2017secagg}; we also test Gaussian noise on these aggregates for differential privacy (\S\ref{sec:e1}).
+
+\textbf{Group- and rate-aware aggregation.}
+Let $\lambda_k$ be client $k$'s share of the reweighted objective, $\lambda_k\propto\sum_{i\in D_k}w_i$, normalized to mean 1 over clients. Minority clients have $\lambda_k\approx 4.2$. We compare three server rules:
+\begin{align}
+\text{FedAsync + SPARE:}\quad & w\leftarrow(1-a_k)\,w + a_k\,w_k,\qquad a_k=\min\!\Big(0.9,\;\frac{\alpha\,\lambda_k}{\sqrt{1+\tau}}\Big), \label{eq:fedasync}\\
+\text{+ 1/rate:}\quad & a_k \text{ multiplied by } \bar r/\hat r_k \text{ before the cap}, \label{eq:rate}\\
+\text{group cache (ours):}\quad & w\leftarrow \frac{\sum_k n_k\lambda_k\, w_k^{\text{last}}}{\sum_k n_k\lambda_k}. \label{eq:cache}
+\end{align}
+Here $\tau$ is the staleness in server versions, $\alpha=0.5$, and $\hat r_k$ is client $k$'s observed update rate ($\bar r$ the mean). The cache keeps every client's latest model, as in ACE \citep{chang2025ace}, but weights it by data size \emph{times group mass} rather than uniformly. A slow minority client is then never forgotten between its rare updates, and it counts in proportion to how much of the group-balanced objective it holds.
+
+\textbf{A weighted diagnostic.}
+Eq.~\eqref{eq:reff} counts updates but ignores how much each update moves the model and how the data is reweighted. We therefore define
+\begin{equation}
+\reffw \;=\; 1-\frac{\sum_k \omega_k M_k}{\sum_k\omega_k},\qquad M_k=\frac{\sum_{i\in D_k,\ \text{minority}} w_i}{\sum_{i\in D_k} w_i},
+\label{eq:reffw}
+\end{equation}
+where $\omega_k$ is client $k$'s time-averaged share of the server model, tracked by propagating the mixing coefficients of Eqs.~\eqref{eq:fedasync}--\eqref{eq:cache} (for buffered and Hogwild-style rules, the applied update mass), and $M_k$ is the minority share of client $k$'s reweighted data ($w_i\equiv1$ for ERM).
+
+% -------------------------------------------------------------------------------------
+\subsection{Method 2: pruning under different spurious-correlation strengths}
+\label{sec:m2}
+
+We train LeNet-5 \citep{lecun1998lenet} (61,581 parameters) and AlexNet \citep{krizhevsky2012alexnet} (58.3M parameters) from random initialization over a grid of colour magnitude (small, medium, large) and correlation strength $\rho\in[0.5,0.995]$. We then apply four magnitude-pruning schemes \citep{han2015pruning}: \emph{unstructured} pruning removes the individual weights with the smallest $|\theta|$, while \emph{structured} pruning removes whole channels or neurons with the smallest $\ell_2$ norm. \emph{Local} pruning removes the same fraction from every layer; \emph{global} pruning ranks all layers together. The protocol is to train 3 epochs, prune 50\%, and fine-tune 3 epochs, compared with a dense model trained for 6 epochs. As a debiasing add-on we apply DFR \citep{kirichenko2023dfr}: retrain only the final linear layer on a group-balanced set (20 examples per group from a $\rho=0.5$ validation split, 5 epochs).
+
+% -------------------------------------------------------------------------------------
+\subsection{Method 3: group-aware subset selection}
+\label{sec:m3}
+
+CRAIG \citep{mirzasoleiman2020craig} keeps gradient medoids and weights each by the number of points it stands for; EPIC \citep{yang2022epic} drops isolated points as likely poison. Minority examples are both rare and isolated in gradient space, so we expect CRAIG to mute them and EPIC to delete them. Our \emph{group quota} gives every inferred group its own share of the budget in five steps: (1)~warm up with one epoch of ERM, after which the model has learned only the colour shortcut; (2)~infer groups with SPARE clustering of the softmax outputs per class, each (class, cluster) pair forming a \emph{cell}; (3)~split the budget (e.g.\ 5\% of the data) equally across cells, so small minority cells keep nearly all of their examples; (4)~pick inside each cell by facility location on per-example gradients (CRAIG-style) or uniformly at random; (5)~weight each pick by (points it represents) $\times$ its SPARE weight $1/|\text{cluster}|$ and train a fresh LeNet.
+The design separates two quantities: the \emph{mass} of the minority in the loss, which the weights control, and its \emph{coverage}---how many distinct minority images carry that mass---which only the selection controls. SPARE weights fix the mass; only the quota guarantees coverage.
+
+% =====================================================================================
+\section{Experiments and ablation studies}
+\label{sec:exp}
+
+All experiments use SpuCoMNIST \citep{joshi2023spuco} and report test accuracy on the 25 balanced groups. Methods~1 and~3 report the checkpoint with the best validation WGA. Unless stated otherwise, numbers are means $\pm$ sample standard deviations over 3 seeds.
+
+% -------------------------------------------------------------------------------------
+\subsection{Method 1: federated and asynchronous training}
+\label{sec:e1}
+
+\textbf{Setup.}
+Large colour magnitude, $\rho=0.95$ unless varied, LeNet, 10 clients. Majority examples are split evenly over all clients and all minority examples sit on clients 0--1 (\emph{concentrated} placement); slow clients are $f=5$\x{} slower. FedAvg runs 100 rounds; the event-driven asynchronous simulation runs 100 time units (one local epoch per unit for a fast client). Clients use SGD (lr 0.05, batch 32, weight decay $10^{-2}$, one local epoch); central baselines use SGD with momentum 0.9, lr $10^{-3}$, 50 epochs, and at $\rho=0.995$ our central SPARE is within the spread of SpuCo's result (70.4 vs.\ 78.6). We ran 260 federated and central runs in total.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Method 1, main comparison} ($\rho=0.95$, minority data on clients 0--1). WGA and minority-group mean accuracy (\%), 3 seeds; $\reff$: Eq.~\eqref{eq:reff}. Async ERM, with or without 1/rate, is at 0.0 WGA in every speed profile. Seeds 0--1 of this table used unseeded initial weights; every other run is seeded.}
+\label{tab:m1main}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Training & Groups / aggregation & WGA & Minority mean & $\reff$\\
+\midrule
+Central & ERM & \pmsd{6.7}{0.8} & 54.7 & -- \\
+Central & SPARE & \pmsd{89.1}{2.1} & 95.6 & -- \\
+\midrule
+FedAvg & ERM / local SPARE & 0.0 \;/\; \pmsd{9.3}{14.6} & 0.0 / 38.2 & -- \\
+FedAvg & federated SPARE & \pmsd{89.3}{0.7} & 94.9 & -- \\
+\midrule
+Async, none / majority slow & fed.\ SPARE & 90.1 / 89.3 {\scriptsize($\pm$1.8 / 1.5)} & 95.3 / 95.0 & 0.950 / 0.941\\
+Async, \textbf{minority slow} & federated SPARE & \textbf{\pmsd{7.6}{10.6}} & 48.3 & 0.988\\
+Async, \textbf{minority slow} & \;+ 1/rate (Eq.~\ref{eq:rate}) & \pmsd{71.8}{4.6} & 90.1 & 0.988\\
+Async, \textbf{minority slow} & \;+ group cache (Eq.~\ref{eq:cache}) & \textbf{\pmsd{85.6}{3.5}} & 93.4 & 0.988\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Group inference must be federated, and asynchrony erases the minority.}
+Client-local SPARE fails under FedAvg (9.3\% WGA; Table~\ref{tab:m1main}) because no client sees the global group imbalance. Federated SPARE matches central SPARE (89.3 vs.\ 89.1); its clusters are 100\% pure at $\rho\le0.95$. Asynchrony is harmless when no clients or majority clients are slow (90.1, 89.3), but with the minority clients slow WGA collapses to 7.6\% as $\reff$ rises to 0.988. Rate correction does nothing without group weights (ERM: 0\%); with federated SPARE, 1/rate recovers 71.8\% and the group cache 85.6\%.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Client-fair is not group-robust.} Minority clients 5\x{} slow, $\rho=0.95$, 3 seeds. Every method uses federated SPARE weights unless marked ERM. $\reffw$: Eq.~\eqref{eq:reffw}.}
+\label{tab:m1base}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcc@{\hspace{10pt}}lc@{}}
+\toprule
+Aggregator & WGA & $\reffw$ & Aggregator & WGA\\
+\midrule
+FedAsync & \pmsd{1.6}{0.9} & 0.68 & FedBuff, none slow (control) & \pmsd{88.9}{0.6}\\
+\;+ 1/rate & \pmsd{66.1}{6.6} & 0.41 & FedBuff / FSW / ACE, ERM & 0.0\\
+\;+ \textbf{group cache (ours)} & \textbf{\pmsd{86.3}{4.1}} & \textbf{0.18} & CVaR loss (FedSRCVaR-style) & 0.0\\
+FedBuff \citep{nguyen2022fedbuff} & 0.0 & 0.67 & \multicolumn{2}{l}{\emph{Sync., minority in 20\% of rounds:}}\\
+FedStaleWeight \citep{ma2024fedstaleweight} & \pmsd{51.9}{19.2} & 0.46 & \;FedAvg (last ckpt.\ 0.0) & \pmsd{73.3}{10.1}\\
+ACE, uniform cache \citep{chang2025ace} & 0.0 & 0.81 & \;FedAU \citep{wang2024fedau} & \pmsd{12.1}{21.0}\\
+Size-only cache & 0.0 & 0.78 & \;ERM (FedAvg or FedAU) & 0.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Client-fair baselines do not restore the groups.}
+Given the same federated SPARE weights (Table~\ref{tab:m1base}), FedBuff reaches 88.9\% with no slow clients but 0\% with the minority slow. A cache with uniform (ACE) or size-only weights also gets 0\%: keeping every client's latest model only helps if minority clients are weighted by their group mass. FedStaleWeight recovers about half (51.9\%, high variance). When the minority joins only 20\% of synchronous rounds, FedAvg's best checkpoint reaches 73.3\% but its last checkpoint is at 0\% in every seed, and FedAU is worse. Buffered and Hogwild-style rules need a smaller server step when updates are scaled by $\lambda_k$ (Appendix~\ref{app:impl}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/sweep.pdf}
+\caption{\textbf{Correlation $\times$ slowness sweep} (mean $\pm$ sd, 3 seeds; numbers in Table~\ref{tab:sweep}). At $\rho=0.995$ there are about 10 examples per minority group, so every method is lower.}
+\label{fig:sweep}
+\end{figure}
+
+\textbf{When does it break?}
+Figure~\ref{fig:sweep} sweeps $\rho$ and the slow factor $f$. Nothing breaks at 2\x; plain federated SPARE falls to 0.6--12\% at 5\x{} and to 0\% at 10\x{} for every $\rho$. 1/rate recovers 66--83\% at 5\x{} for $\rho\le0.965$ but only 20.7\% at $\rho=0.995$, and at 10\x{} its last checkpoint is near 0\% in every seed. The group cache stays within about 3 points of the no-slow model at 5\x{} for every $\rho$ (86--90\%; 62 vs.\ 65\% at $\rho=0.995$), but at 10\x{} it drops to 56--71\% with one seed per $\rho$ at 22--52\%, so we claim robustness up to 5\x.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/rho.pdf}
+\caption{\textbf{Which effective correlation predicts WGA?} 171 asynchronous runs (concentrated placement, all aggregators, correlations and seeds). $\reff$ (left) is the same for every aggregator at a given slowness, so it cannot separate them; the weighted $\reffw$ (right) orders them by WGA.}
+\label{fig:rho}
+\end{figure}
+
+\textbf{The weighted effective correlation predicts WGA.}
+Over 171 asynchronous runs (Figure~\ref{fig:rho}), WGA has Spearman correlation $-0.64$ with $\reff$ and $-0.86$ with $\reffw$ ($p\approx3\times10^{-52}$). Within a correlation strength the gap persists ($-0.70$ vs.\ $-0.90$ at $\rho=0.95$, $-0.78$ vs.\ $-0.88$ at 0.965, $-0.72$ vs.\ $-0.93$ at 0.995) except at $\rho=0.9$, where the two are equal ($-0.85$ vs.\ $-0.83$). With pure clusters, $\reffw$ depends only on the schedule and the aggregator (0.15--0.22 for the cache, 0.21--0.44 for 1/rate, 0.35/0.68/0.87 for FedAsync at 2/5/10\x), and $\rho$ shifts the level of WGA: runs with $\reffw\le0.23$ mostly reach 63--93\% (the exceptions are three cache runs at 10\x{} slowness, 22--52\%), while runs near 0.68 reach at most 16\%.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Method 1 ablations} (WGA \%, 3 seeds). True groups replace inferred clusters with SpuCo's labels; with true groups the async runs are identical to federated SPARE because the clusters are pure. Dirichlet placements split each group over clients with $\mathrm{Dir}(\alpha)$, and the two clients with the most minority data are 5\x{} slow.}
+\label{tab:m1abl}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Ablation & Result\\
+\midrule
+True groups, async minority slow: plain / + 1/rate / + cache & \pmsd{1.6}{0.9} / \pmsd{66.1}{6.6} / \pmsd{86.3}{4.1}\\
+Central: true-group balanced / GroupDRO ($\eta_q=0.01$, untuned) & \pmsd{89.8}{1.0} / \pmsd{34.0}{8.2}\\
+Central, $\rho=0.995$: SPARE / true-group balanced & \pmsd{66.7}{0.6} / 68.8, 71.1, diverged\\
+\midrule
+Dir.\ $\alpha=1$, async: none slow / slow / + 1/rate / + cache & 87.5 / 87.3 / 87.6 / 82.9 \\
+Dir.\ $\alpha=0.1$, FedAvg: local / federated SPARE & \pmsd{26.6}{12.8} / \pmsd{60.8}{23.7}\\
+Dir.\ $\alpha=0.1$, async: none slow / slow / + 1/rate / + cache & 36.0 / 8.3 / 21.7 / 21.8 \;(sd 8--23)\\
+50 clients, 20\% per round: ERM / local / federated SPARE & 0.0 / \pmsd{8.0}{13.9} / \pmsd{64.2}{15.3}\\
+\midrule
+Hogwild limit (1 step/update): none slow / slow / + 1/rate & \pmsd{89.9}{0.3} / \pmsd{86.6}{1.8} / \pmsd{89.4}{1.7}\\
+FedAvg, DP noise $\sigma=10/50/200$ ($\varepsilon\approx9/1.6/0.4$) & \pmsd{88.7}{2.1} / \pmsd{77.6}{4.5} / \pmsd{0.3}{0.5}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Ablations} (Table~\ref{tab:m1abl}).
+\emph{Inference vs.\ participation:} true groups give the same collapse, so participation, not inference, causes it; at $\rho=0.995$ inferred groups cost about 3 points centrally.
+\emph{Placement:} spreading minority data (Dirichlet $\alpha=1$) removes the failure ($\reffw\approx0.2$). Under strong concentration ($\alpha=0.1$) every method is unstable even without slow clients: the async early model separates only 13--14 of 25 groups, so inference fails too and the cache cannot help. Federated SPARE still beats local SPARE (60.8 vs.\ 26.6), and with 50 clients it is the only variant that works.
+\emph{Hogwild limit:} with one SGD step per update, slowness costs only 3 points, so the harm comes from many stale local steps.
+\emph{Privacy:} Gaussian noise on the SPARE aggregates (zCDP, \citealp{bun2016zcdp}) is free at $\varepsilon\approx9$, costs 11 points at $\varepsilon\approx1.6$ and destroys the clusters at $\varepsilon\approx0.4$.
+\emph{Model selection:} all numbers pick the checkpoint with group-labelled validation data; the last checkpoint is often much worse (cache 86\,$\rightarrow$\,59, 20\% participation 73\,$\rightarrow$\,0; Figure~\ref{fig:bestlast}).
+
+% -------------------------------------------------------------------------------------
+\subsection{Method 2: pruning}
+\label{sec:e2}
+
+\textbf{Choosing regimes.}
+Dense group-accuracy grids over the sweep give three regimes: (A) medium magnitude, $\rho=0.5$: every group $\ge$94\%; (B) large magnitude, $\rho=0.9$: a partial shortcut; (C) medium magnitude, $\rho=0.995$: a strong shortcut where LeNet keeps some shape signal and AlexNet none (0\% on every minority group). Large magnitude at $\rho=0.995$ collapses both models to 20\% mean accuracy.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Method 2: 50\% pruning then 3 epochs of fine-tuning}, against a dense model trained 6 epochs (\%; ranges span the four pruning schemes; ``structured, no FT'' spans the two structured schemes before fine-tuning). Mean = mean group accuracy, Minor.\ = mean over minority groups. Seed 0.}
+\label{tab:m2}
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llccccccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{Dense, 6 epochs} & \multicolumn{3}{c}{Structured, no FT} & \multicolumn{3}{c}{Pruned + fine-tuned}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+Regime & Model & Mean & Worst & Minor. & Mean & Worst & Minor. & Mean & Worst & Minor.\\
+\midrule
+A & LeNet5 & 98.6 & 96.7 & 98.5 & 56.6--70.7 & 0.0--8.3 & 56.1--70.1 & 98.4--98.6 & 95.5--97.0 & 98.3--98.5\\
+A & AlexNet & 98.8 & 96.8 & 98.7 & 60.7--98.0 & 16.6--95.5 & 60.8--97.9 & 98.0--99.1 & 92.2--97.5 & 97.8--99.0\\
+B & LeNet5 & 91.0 & 76.1 & 88.9 & 45.7--53.8 & 0.0--0.3 & 42.3--50.9 & 87.8--89.2 & 62.5--71.5 & 84.9--86.6\\
+B & AlexNet & 96.0 & 90.6 & 95.1 & 34.8--75.4 & 0.0--22.5 & 35.6--71.0 & 93.4--96.2 & 73.2--88.7 & 91.8--95.4\\
+C & LeNet5 & 69.7 & 18.6 & 62.1 & 42.2--46.6 & 0.0 & 36.6--37.0 & 60.5--63.8 & 0.0 & 50.7--54.7\\
+C & AlexNet & 21.0 & 0.0 & 1.2 & 21.2--22.6 & 0.0 & 14.9--16.5 & 20.1--41.5 & 0.0 & 0.1--26.9\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Pruning with fine-tuning preserves, but does not fix, shortcut reliance} (Table~\ref{tab:m2}).
+Structured pruning without fine-tuning destroys the worst group even in the unbiased regime (LeNet: 0--8.3\%), but three epochs of fine-tuning restore it (95.5--97.0\%). Under the partial shortcut (B), pruned AlexNet stays close to dense (93.4--96.2\% mean vs.\ 96.0\%) and LeNet loses slightly more (87.8--89.2\% vs.\ 91.0\%); the worst group ends 2--17 points below dense. Under the strong shortcut (C) the worst group is 0\% for every variant, although AlexNet's minority accuracy rises from 1.2\% to at most 26.9\%. Once fine-tuned, pruning neither causes nor fixes shortcut reliance; it mostly preserves what the dense model learned.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{DFR after pruning} (regime C): minority mean (\%) before $\rightarrow$ after last-layer retraining. The worst group moves by at most 0.5 points.}
+\label{tab:dfr}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Unpruned (3 ep.) & Global unstructured & Local unstructured & Global structured & Local structured\\
+\midrule
+LeNet5 & 52.6 & 46.9 $\rightarrow$ 59.3 & 40.2 $\rightarrow$ 54.1 & 34.6 $\rightarrow$ 35.3 & 17.9 $\rightarrow$ 15.3\\
+AlexNet & 3.1 & 2.9 $\rightarrow$ 15.6 & 2.6 $\rightarrow$ 18.5 & 14.9 $\rightarrow$ 13.2 & 16.5 $\rightarrow$ 26.5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Last-layer retraining and sparsity} (Table~\ref{tab:dfr}; Appendix Table~\ref{tab:sparsity}).
+DFR on unstructured-pruned models adds 12.4--16.0 points of minority accuracy, beyond the unpruned model for LeNet (59.3 vs.\ 52.6), but the worst group stays $\le$0.8\%: last-layer retraining cannot recover a feature the backbone never learned. Higher sparsity eventually collapses WGA at a point that depends on architecture and scheme (0\% at 70\% for LeNet local and AlexNet global structured, but 92.5\% for AlexNet local structured). Over three seeds, LeNet local structured WGA falls from \pmsd{48.0}{10.8} at 55\% to \pmsd{19.1}{33.0} at 60\% (unpruned control \pmsd{63.0}{8.7}); the spread makes this a trend, not a sharp threshold.
+
+% -------------------------------------------------------------------------------------
+\subsection{Method 3: group-aware subset selection}
+\label{sec:e3}
+
+\textbf{Setup.} SpuCoMNIST with $\rho=0.99$, LeNet, a 5\% budget. Every subset gets the same number of SGD steps, and random, CRAIG and EPIC subsets receive SPARE weights so that only the selection differs. 3 seeds.
+
+\begin{table}[t]
+\centering
+\begin{minipage}[t]{0.39\linewidth}
+\centering
+\captionof{table}{\textbf{Training on 5\% of the data.} Test WGA (\%), $\rho=0.99$, mean of 3 seeds.}
+\label{tab:m3}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lc@{}}
+\toprule
+Subset (5\%) & WGA\\
+\midrule
+Random + SPARE weights & 0.2\\
+EPIC + SPARE weights & 23.8\\
+CRAIG + SPARE weights & 45.5\\
+Quota + facility location (FL) & 58.8\\
+\textbf{Quota + random picks} & \textbf{70.8}\\
+Quota on true groups & 57.9\\
+\midrule
+Full data: ERM / SPARE & 0.0 / 69.3\\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.59\linewidth}
+\centering
+\captionof{table}{\textbf{Method 3 ablations} (WGA \%). Budget and group-inference rows use quota + random picks, 2\% of the data and $\rho=0.95$.}
+\label{tab:m3abl}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lc@{}}
+\toprule
+Ablation & WGA\\
+\midrule
+2\% budget: random / FL / true groups & 79.1 / 82.3 / 82.1\\
+Impure groups (5-ep.\ warm-up): random / FL & 32.7 / 35.1\\
+\midrule
+Cluster a 1-epoch / 5-epoch snapshot & 79 / 36.6\\
+Cluster the 0--5 epoch trajectory & 80.8\\
+\;\;\ldots of a 48\x{} smaller proxy & 75\\
+\midrule
+5\% label noise, full-data SPARE & 67.7\\
+\;+ loss / our / oracle filter & 0 / 78.7 / 83.9\\
+\midrule
+90\%-pruned ERM LeNet, fine-tuned on: & \\
+\;none / all / random 5\% & 65.2 / 72.3 / 62.2\\
+\;\textbf{group-balanced 5\%} / all + SPARE & \textbf{80.4} / 81.8\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\textbf{CRAIG mutes the minority, EPIC deletes it, the quota keeps it} (Table~\ref{tab:m3}).
+Random 5\% keeps about 28 distinct minority images, too few even with SPARE weights (0.2\%). CRAIG keeps 50.3\% of the minority images (random: 5.3\%), but its medoid weights shrink them to 4.8\% of the loss, reproducing the full-data bias (45.5\%). 76\% of the points EPIC removes are minority, against a 5\% base rate (23.8\%). With the same weights, the quota keeps about 483 distinct minority images and reaches 70.8\%, matching full-data SPARE (69.3\%) with 5\% of the data. Facility location does not beat random picks inside the quota at this budget, and the quota on true groups (57.9\%) does no better than the inferred one.
+
+\textbf{How we pick matters little; the groups matter a lot} (Table~\ref{tab:m3abl}).
+At a 2\% budget the quota can no longer keep every minority image, and facility location edges out random picks by 3 points. Impure groups are far more costly: with a 5-epoch warm-up, SPARE merges most minority images into majority clusters (minority recall 100\%\,$\rightarrow$\,20\%) and the same quota drops from about 80\% to 33--35\%. We tested three fixes.
+(E1)~Clustering the 0--5 epoch \emph{trajectory} of outputs, in the spirit of S2L \citep{yang2024s2l}, finds 99\% of the minority (the 5-epoch snapshot finds 20.2\%) and matches the hand-tuned 1-epoch warm-up without tuning (80.8 vs.\ 79); a 48\x{} smaller proxy model also works (75).
+(E2)~A flipped label keeps its old colour, so SPARE upsamples noisy examples as if they were minority (40.8\% of its weight at 5\% noise). A loss-based filter in the spirit of CRUST \citep{mirzasoleiman2020crust} deletes the entire minority (0\%); our filter, applied only inside minority clusters, removes 68.6\% of the noise and 2\% of the minority (78.7\%).
+(E3)~After pruning 90\% of an ERM LeNet's weights by magnitude, the fine-tuning data matters more than the pruning score: a group-balanced 5\% subset gives 80.4\% WGA vs.\ 62.2\% for a random 5\%, close to all data with SPARE (81.8\%); SNIP \citep{lee2019snip} on a random batch drops WGA to 14.6\% before fine-tuning.
+
+% =====================================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+\textbf{Federated learning} confirmed our hypothesis in a sharper form: the danger is \emph{asynchrony}. When minority-holding clients are slow, the server trains on a more correlated distribution and group robustness collapses, even with true group labels, and client-fair aggregators do not fix it. Federated SPARE with a cache weighted by group mass recovers 86--90\% WGA at 5\x{} slowness for $\rho\le0.965$, and the weighted effective correlation $\reffw$ predicts the outcome across aggregators.
+\textbf{Pruning} refuted our hypothesis: once fine-tuned, a pruned network keeps the dense model's group behaviour, and last-layer retraining improves minority accuracy but not the worst group.
+\textbf{Subset selection} refuted it too: standard coresets erase the minority, but a per-group quota over inferred groups matches full-data SPARE with 5\% of the data.
+
+\textbf{Shared lessons and limitations.}
+Group-aware versions of these techniques work only as well as the groups they are given: impure clusters (late warm-up, label noise, strongly concentrated federated data) are the main failure mode in Methods~1 and~3, and trajectory clustering and minority-aware filtering are promising remedies. Methods~1 and~3 select checkpoints with a small group-labelled validation set, and the last checkpoint is often much worse. Our evidence comes from one synthetic dataset, small CNNs and simulated clients; the cache becomes seed-dependent at 10\x{} slowness, and the pruning sweeps use few seeds. Next steps are harder data (Waterbirds, SpuCoAnimals), more seeds, and trajectory-based inference inside federated SPARE.
+
+{\small
+\bibliographystyle{plainnat}
+\bibliography{refs}
+}
+
+% =====================================================================================
+\newpage
+\appendix
+
+\section{Method 1: full sweep and implementation details}
+\label{app:impl}
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Correlation $\times$ slowness sweep} behind Figure~\ref{fig:sweep}: best-validation WGA (\%), mean $\pm$ sd over 3 seeds, last-checkpoint WGA in brackets.}
+\label{tab:sweep}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}cc ccc@{}}
+\toprule
+$\rho$ & $f$ & federated SPARE & + 1/rate & + group cache\\
+\midrule
+0.9 & 1 & \pmsd{93.1}{0.1} [91.7] & -- & \pmsd{92.3}{1.3} [91.6]\\
+0.9 & 2 & \pmsd{89.0}{2.1} [78.5] & \pmsd{89.4}{2.3} [81.8] & \pmsd{91.8}{0.6} [90.1]\\
+0.9 & 5 & \pmsd{12.2}{5.7} [11.4] & \pmsd{82.8}{3.5} [80.0] & \pmsd{90.4}{0.9} [89.1]\\
+0.9 & 10 & 0.0 [0.0] & \pmsd{56.2}{20.0} [1.0] & \pmsd{55.6}{29.3} [48.5]\\
+\midrule
+0.95 & 1 & \pmsd{89.5}{1.9} [70.7] & -- & \pmsd{89.6}{0.3} [58.2]\\
+0.95 & 2 & \pmsd{86.1}{0.0} [76.9] & \pmsd{87.0}{1.7} [86.0] & \pmsd{89.7}{0.4} [58.7]\\
+0.95 & 5 & \pmsd{1.6}{0.9} [1.5] & \pmsd{66.1}{6.6} [62.7] & \pmsd{86.3}{4.1} [58.9]\\
+0.95 & 10 & 0.0 [0.0] & \pmsd{63.1}{9.1} [0.6] & \pmsd{68.9}{15.2} [62.3]\\
+\midrule
+0.965 & 1 & \pmsd{89.4}{1.7} [82.1] & -- & \pmsd{89.4}{1.4} [72.8]\\
+0.965 & 2 & \pmsd{85.1}{2.3} [69.6] & \pmsd{86.6}{0.7} [73.5] & \pmsd{80.3}{13.0} [69.9]\\
+0.965 & 5 & \pmsd{6.6}{4.5} [2.3] & \pmsd{66.1}{8.8} [66.0] & \pmsd{86.4}{2.9} [74.0]\\
+0.965 & 10 & 0.0 [0.0] & \pmsd{51.7}{27.0} [0.0] & \pmsd{70.7}{17.0} [70.5]\\
+\midrule
+0.995 & 1 & \pmsd{66.0}{2.6} [45.2] & -- & \pmsd{65.0}{7.2} [54.4]\\
+0.995 & 5 & \pmsd{0.6}{0.5} [0.6] & \pmsd{20.7}{14.6} [12.4] & \pmsd{62.0}{2.3} [49.9]\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Simulation.} A fast client needs 1 time unit per local epoch and a slow one $f$ units, with $\pm5\%$ jitter; the server evaluates every 5 time units, giving 20 checkpoints. Federated SPARE runs once, at $t=2$ (asynchronous) or after round 1 (FedAvg), with at most 5 clusters per class and 30 federated Lloyd iterations seeded by $k$-means++ on a small sample. Partitions are fixed per seed; initial weights are seeded with \texttt{spuco.utils.set\_seed}.
+
+\textbf{Baselines.}
+\emph{FedBuff}: buffer $B=5$; each update gets $c=\lambda_k/\sqrt{1+\tau}$ and the server applies $w\leftarrow w+\eta_s\frac1B\sum c\,\Delta$ with $\eta_s=0.4$ and $c\le0.9B$ (with $\eta_s=1$ even the no-slow control diverged).
+\emph{FedStaleWeight}: as FedBuff, with $c$ multiplied by $1+\bar\tau_k$ (the mean staleness of client $k$), renormalized to mean 1 within the buffer.
+\emph{ACE / size-only cache}: Eq.~\eqref{eq:cache} with weights $1$ or $n_k$.
+\emph{CVaR}: the loss is the mean of the top 20\% of per-example losses in each minibatch.
+\emph{FedAU}: $w\leftarrow w+\sum_{k\in S}q_k\hat\omega_k(w_k-w)$, where $\hat\omega_k$ is the running mean of client $k$'s participation interval, capped at 50 rounds.
+\emph{Hogwild limit}: each update is one SGD step, applied as $w\leftarrow w+\beta(w_k-w_0)$ with $\beta=\min(1,\,0.1\,\lambda_k[\bar r/\hat r_k])$; at full step size, ten stale dense steps act like a 10\x{} learning rate and diverge.
+\emph{GroupDRO}: true groups, uniform sampling, $\eta_q=0.01$, not tuned.
+
+\textbf{Privacy accounting.} Each example contributes one softmax vector (norm at most 1) and a count of 1 to each released aggregate. Gaussian noise $\mathcal N(0,\sigma^2)$ on every sum and count gives a total zCDP cost of $\rho_{\mathrm{z}}\approx128/\sigma^2$ over all queries, converted with $\varepsilon=\rho_{\mathrm z}+2\sqrt{\rho_{\mathrm z}\log(1/\delta)}$ at $\delta=10^{-5}$ \citep{bun2016zcdp}.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\linewidth]{figs/bestlast.pdf}
+\caption{\textbf{Best-validation vs.\ last checkpoint} (WGA \%, mean of 3 seeds, $\rho=0.95$). Several methods look robust only because the checkpoint is chosen with group-labelled validation data.}
+\label{fig:bestlast}
+\end{figure}
+
+\section{Method 2: sparsity sweep}
+\label{app:m2}
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Sparsity sweep}, structured pruning, regime B, WGA after fine-tuning (seed 0). L/G = local/global.}
+\label{tab:sparsity}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{LeNet5} & \multicolumn{2}{c}{AlexNet}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Sparsity & L & G & L & G\\
+\midrule
+30\% & 66.0 & 74.3 & 88.4 & 89.0\\
+50\% & 50.5 & 65.8 & 91.4 & 87.4\\
+70\% & 0.0 & 3.2 & 92.5 & 0.0\\
+90\% & 0.0 & 0.0 & 65.2 & 0.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Author contributions}
+\label{app:contrib}
+
+\textbf{Neo Mao}: Method 1 (federated SPARE, the asynchronous FL simulator, aggregation rules and baselines, the effective-correlation analysis, all Method 1 experiments). \textbf{[Name(s)]}: Method 2 (pruning study and DFR). \textbf{[Name(s)]}: Method 3 (group-aware subset selection and group-inference fixes). \textbf{All}: problem formulation, presentation and report writing. \emph{(Edit this paragraph to reflect the team's actual split.)}
+
+\end{document}

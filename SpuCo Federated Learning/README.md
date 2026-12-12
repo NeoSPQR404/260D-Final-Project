@@ -1,4 +1,89 @@
-# Replication package: "Client-Fair Is Not Group-Robust"
+# SpuCo Federated Learning (Method 1)
+
+Spurious correlations under federated and asynchronous training, on SpuCoMNIST. We run SPARE's group inference
+*federatedly* (federated Lloyd iterations over per-centroid sums and counts) and show that asynchrony, not federation,
+is what breaks group robustness: when the clients that hold the minority groups are slow, the server trains on a more
+correlated stream of updates. A server cache weighted by each client's group mass fixes this up to 5× slowness, and a
+weighted effective correlation ρ^w_eff predicts worst-group accuracy (WGA) across aggregators.
+
+**Final report:** [`report/CS260D_final_report.pdf`](report/CS260D_final_report.pdf). It covers all three methods of the
+project; Method 1 is §3.1, §4.1 and Appendix A.
+
+## What is in this folder
+
+| Path | What it is |
+|---|---|
+| [`report/`](report) | Final report (NeurIPS 2025 style): PDF, LaTeX source `main.tex`, `refs.bib`, `neurips_2025.sty`, vector figures in `figs/` |
+| [`final_experiments/`](final_experiments) | The final 260 runs: a third seed for the presented results, and 3 seeds for the correlation × slowness sweep, baselines, true-group upper bounds, placement, Hogwild and differential-privacy ablations. Code, every result as JSON, tables and figures |
+| [`spuco_fl/`](spuco_fl) | The library everything builds on (`fl_spuco.py`: data, LeNet, SPARE, federated SPARE, FedAvg, async FL), plus the preliminary runs behind the one-page summary and the presentation. `results/fl/` holds seeds 0–1 of the main table |
+| `spuco_fl_experiments.ipynb`, `spuco_data.py` | Self-contained replication notebook and data builder for the one-page summary (instructions further down, unchanged) |
+| [`notebook_build/`](notebook_build) | Scripts that generate the notebook (`build_notebook.py`) and check that it gives bit-identical results to `spuco_fl/fl_spuco.py` (`check_equivalence.py`); `_colours_block.py` holds the stored colour draw that `spuco_data.py` embeds. Run them from inside the folder |
+| `SpuCo Federated Learning Findings.docx` | Written findings |
+
+`final_experiments/fl_ext.py` imports `../spuco_fl/fl_spuco.py` and reads data from `../data/cache/`, so keep the
+folders side by side.
+
+## Final experiments
+
+### Reproduce
+
+Install as in §1 below (also `pip install scipy` for `analysis.py`), then from this folder:
+
+```bash
+python spuco_data.py --root data            # MNIST + our exact SpuCoMNIST draws for correlation 0.95 and 0.995
+cd final_experiments
+python build_data.py 0.9 0.965              # seeded spuco draws (data seed 0) for the other two correlations
+python run_queue.py 0 --smoke --only A/async_fedspare_ace_minslow/s2   # optional: one ~1-minute run with a tiny horizon to
+                                            # check the setup (results in smoke/, numbers meaningless)
+bash launch.sh 105                          # two single-thread workers; each stops starting new jobs after 105 minutes
+```
+
+`jobs.py` defines the 260 jobs. Each finished job writes `results/<id>.json` and is skipped on the next launch, so
+re-run `launch.sh` until every job is done; creating a file named `STOP` makes the workers finish their current job and
+exit. One run takes 3.5–16 minutes on one CPU core, about 42 CPU-hours in total.
+
+Then:
+
+```bash
+python summary.py            # markdown tables per block, mean ± sample sd over seeds (output saved as final_tables.md)
+python analysis.py           # Spearman correlation of WGA with ρ_eff and ρ^w_eff over the asynchronous runs
+python figures.py            # quick-look PNGs -> figs/
+python paper_figs.py         # report figures -> ../report/figs/*.pdf
+cd ../report && pdflatex main && bibtex main && pdflatex main && pdflatex main
+```
+
+### Job blocks
+
+| Block | Runs | Content |
+|---|---|---|
+| A | 14 | Third seed (seed 2) for every row of the presented results: ρ = 0.95, minority data on clients 0–1, slow factor 5 |
+| B | 114 | Sweep over ρ ∈ {0.9, 0.95, 0.965, 0.995} × slow factor ∈ {1, 2, 5, 10} (ρ = 0.995 at 1× and 5× only) for federated SPARE, + 1/rate and + group cache |
+| C | 45 | Baselines, with federated SPARE weights and with ERM: FedBuff (plus a no-slow control), FedStaleWeight, ACE (uniform cache), size-only cache, CVaR loss, and FedAvg / FedAU when the minority clients join 20% of rounds |
+| D | 24 | True group labels: true-group balanced weights in async (plain, + 1/rate, + cache), FedAvg and central training; central GroupDRO; central ρ = 0.995 with inferred vs. true groups |
+| E | 45 | Placement: Dirichlet group splits (α = 0.1, 1) and 50 clients with 20% participation |
+| F | 18 | Hogwild limit (one SGD step per update) and Gaussian noise on the federated-SPARE aggregates (σ = 10, 50, 200) |
+
+### Where each number in the report comes from
+
+| Report | Source |
+|---|---|
+| Table 1 | Block A (seed 2) and `spuco_fl/results/fl/` (seeds 0–1) |
+| Table 2 | FedAsync / + 1/rate / + group cache rows: block B (ρ = 0.95, 5×); every other row: block C |
+| Table 3 | Blocks D, E and F |
+| Figure 1, Table 8 | Block B (`summary.py B`; last-checkpoint WGA is the `final` field) |
+| Figure 2, Spearman values | `analysis.py`: the 171 asynchronous runs with concentrated placement (blocks A–D, F) |
+| Figure 3 | The `selected` (best validation WGA) and `final` (last checkpoint) fields of the runs |
+
+Every result JSON holds the full evaluation history (`hist`), the selected and final checkpoints, per-client update
+counts, n_k, m_k, λ_k, ω_k, M_k, ρ_eff (`eff_spurious_corr`) and ρ^w_eff (`rho_eff_w`).
+
+**Seeding.** All runs in `final_experiments/` call `spuco.utils.set_seed` before building the model, so they are
+reproducible. Seeds 0–1 of Table 1 (`spuco_fl/results/fl/`) were run before we found the spuco reseeding pitfall
+(§5 below) and used unseeded initial weights.
+
+---
+
+## Replication package for the one-page summary: "Client-Fair Is Not Group-Robust"
 
 This package contains everything needed to rerun every experiment behind our one-page project summary: the data, the
 code and the expected numbers. The project studies spurious correlations under federated and asynchronous training,
@@ -10,7 +95,7 @@ on SpuCoMNIST.
 | `spuco_data.py` | Data: downloads MNIST (mirrors + MD5 check), builds SpuCoMNIST, and rebuilds our exact dataset draw |
 | `README.md` | These instructions |
 
-## 1. Install
+### 1. Install
 
 You need Python 3.10 or newer, about 4 GB of RAM and 1.2 GB of disk. A CPU is enough; no GPU is needed.
 
@@ -34,7 +119,7 @@ LeNet parts.
 | numpy | 2.5.3 |
 | matplotlib | 3.11.2 |
 
-## 2. Get the data (about 2 minutes)
+### 2. Get the data (about 2 minutes)
 
 ```bash
 python spuco_data.py --root data
@@ -62,7 +147,7 @@ command again.
 > builds SpuCoMNIST. Two unseeded builds therefore assign different background colours: about 10% of training images
 > and 80% of test images differ. Our experiments used one unseeded build.
 
-## 3. Run the notebook
+### 3. Run the notebook
 
 ```bash
 jupyter lab spuco_fl_experiments.ipynb       # then Run All
@@ -100,7 +185,7 @@ jupyter nbconvert --to notebook --execute spuco_fl_experiments.ipynb --output ex
     --ExecutePreprocessor.timeout=-1
 ```
 
-## 4. What you should get (full mode, `COLOURS = "ours"`)
+### 4. What you should get (full mode, `COLOURS = "ours"`)
 
 Accuracies are on the balanced test split, in %. Checkpoints are chosen by validation worst-group accuracy (WGA).
 
@@ -138,7 +223,7 @@ What *is* exact:
   from the same initial model.
 - Repeated runs of this notebook with the same seed, torch version and thread count give identical results.
 
-## 5. Decisions and pitfalls you may hit
+### 5. Decisions and pitfalls you may hit
 
 - **matplotlib ≥ 3.9 breaks spuco 2.0.3** (`matplotlib.cm.get_cmap` was removed). Both files restore it before
   importing spuco.
@@ -160,7 +245,7 @@ What *is* exact:
   - Centralized runs use the first maximum, as spuco does.
 - **Seeds.** The summary uses 2 seeds for Experiment C. Add `2` to `FL_SEEDS` for a third.
 
-## 6. Where each claim of the summary comes from
+### 6. Where each claim of the summary comes from
 
 | Summary claim | Notebook |
 |---|---|

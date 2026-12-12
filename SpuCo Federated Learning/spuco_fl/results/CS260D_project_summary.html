@@ -1,0 +1,81 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@page { size: Letter; margin: 0.5in 0.55in; }
+body { font-family: 'Liberation Serif', 'Times New Roman', serif; font-size: 10pt; line-height: 1.25; color: #111; margin: 0; }
+h1 { font-family: 'Fira Sans', sans-serif; font-size: 1.42em; margin: 0 0 2pt; line-height: 1.15; }
+.meta { font-size: 0.92em; color: #444; margin-bottom: 4pt; }
+h2 { font-family: 'Fira Sans', sans-serif; font-size: 1.05em; margin: 6pt 0 2pt; border-bottom: 0.6pt solid #999; }
+p { margin: 0 0 3pt; text-align: justify; }
+ol, ul { margin: 0 0 3pt; padding-left: 14pt; } li { margin: 0 0 1pt; text-align: justify; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9em; margin: 2pt 0 3pt; }
+th, td { border-bottom: 0.4pt solid #bbb; padding: 1pt 4pt; text-align: left; }
+th { border-bottom: 0.8pt solid #333; font-family: 'Fira Sans', sans-serif; font-weight: 600; }
+td:nth-child(n+2), th:nth-child(n+2) { text-align: center; white-space: nowrap; }
+.lead { font-style: italic; }
+a { color: #1a4f8b; text-decoration: none; }
+</style></head><body>
+<h1>Client-Fair Is Not Group-Robust: Spurious Correlations in Asynchronous Federated Learning</h1>
+<div class="meta">CS 260D final project — one-page summary · Team: [team member names]</div>
+<p class="lead">If the minority groups that break a spurious correlation live on slow devices, asynchronous federated
+learning (FL) can erase them. We combine federated group inference with group- and rate-aware aggregation to keep
+worst-group accuracy (WGA) without group labels.</p>
+
+<h2>1. Idea and motivation</h2>
+<p><b>Problem.</b> Group-robust methods (GroupDRO, JTT, SPARE) assume one server sees all data. In asynchronous FL, fast
+devices report more often; if the rare examples that break a spurious correlation (a digit on an unusual background
+colour) sit on slow devices, the server trains on an even more correlated distribution. Existing async-FL fixes
+rebalance <i>clients</i>, not <i>groups</i>.</p>
+<p><b>Idea.</b> (1) <b>Diagnostic:</b> the effective spurious correlation the server sees,
+ρ<sub>eff</sub> = 1 − Σ<sub>k</sub> u<sub>k</sub>m<sub>k</sub> / Σ<sub>k</sub> u<sub>k</sub>n<sub>k</sub>, where client
+k sent u<sub>k</sub> updates and holds n<sub>k</sub> examples, m<sub>k</sub> of them in minority groups.
+(2) <b>Federated SPARE:</b> infer groups without labels by per-class k-means on the global model's early outputs across
+clients; the server sees only per-centroid sums and counts (secure-aggregatable); examples are upsampled by 1/|cluster|.
+(3) <b>Group- and rate-aware aggregation:</b> weight each update by the client's reweighted-data mass and undo its update
+rate, by scaling with 1/rate or by caching every client's latest model (as in ACE), so each inferred group, not each
+client, keeps its intended influence. <b>Expected:</b> plain async FL and
+client-fair fixes lose WGA when minority data is on slow devices; ours stays near centralized SPARE.</p>
+
+<h2>2. Related work</h2>
+<p><b>Centralized:</b> GroupDRO needs group labels; JTT and SPARE (Yang et al., 2024) infer groups from an early model but
+need all data in one place. <b>Spurious correlations in FL</b> (all synchronous): FedBEAL (CVPR'23) learns debiasing
+augmentations; Wang et al. (TMLR'24) target personalized models; FedDiverse ('25) selects diverse clients; FedSRCVaR
+('24) minimizes a worst-case loss tail. None clusters groups across clients or studies asynchrony. <b>Participation
+imbalance:</b> FedStaleWeight ('24), FedAU (ICLR'24), MIFA (NeurIPS'21), CA2FL (ICLR'24) and ACE ('25) make each client
+count fairly, but report average or per-client accuracy, never WGA. <b>Gap:</b> does client-level fairness give group
+robustness, and how can groups be inferred across clients without labels?</p>
+
+<h2>3. Preliminary experiments</h2>
+<p><b>Setup.</b> Real SpuCoMNIST (5 digit-pair classes × 5 background colours = 25 groups), LeNet, 10 clients; all
+minority-group examples on clients 0–1; slow clients run 5× slower; correlation 95%; test accuracy at the best
+validation-WGA checkpoint (mean ± std over 2 seeds). <b>Sanity check:</b> at 99.5% correlation our code reproduces SpuCo's central
+results (ERM WGA 0.0 vs 0.0; SPARE 70.4 ± 2.6 vs 78.6 ± 4.6).</p>
+<table><tr><th>Training</th><th>Slow clients</th><th>WGA (%)</th><th>Minority acc. (%)</th><th>ρ<sub>eff</sub></th></tr>
+<tr><td>Central ERM (reference)</td><td>—</td><td>6.3 ± 0.6</td><td>52.3 ± 2.7</td><td>—</td></tr>
+<tr><td>Central SPARE (reference)</td><td>—</td><td>89.9 ± 2.1</td><td>95.8 ± 0.3</td><td>—</td></tr>
+<tr><td>FedAvg + client-local SPARE</td><td>none</td><td>0.9 ± 1.2</td><td>40.2 ± 7.3</td><td>—</td></tr>
+<tr><td>FedAvg + <b>federated SPARE</b></td><td>none</td><td>89.5 ± 0.9</td><td>94.9 ± 0.2</td><td>—</td></tr>
+<tr><td>Async ERM + rate correction (client-fair)</td><td>minority</td><td>0.0 ± 0.0</td><td>0.0 ± 0.0</td><td>0.988</td></tr>
+<tr><td>Async + federated SPARE</td><td>majority</td><td>88.9 ± 1.8</td><td>94.7 ± 0.7</td><td>0.941</td></tr>
+<tr><td>Async + federated SPARE</td><td>minority</td><td>10.3 ± 13.4</td><td>46.4 ± 22.1</td><td>0.988</td></tr>
+<tr><td>Ours: async + fed. SPARE + 1/rate scaling</td><td>minority</td><td>74.5 ± 0.6</td><td>89.9 ± 0.6</td><td>0.988</td></tr>
+<tr><td>Ours: async + fed. SPARE + group-weighted cache</td><td>minority</td><td>87.7 ± 0.7</td><td>94.0 ± 0.9</td><td>0.988</td></tr></table>
+<ol>
+<li><b>Group inference must be federated.</b> Client-local SPARE gets 0.9% WGA; federated SPARE
+matches central (89.5 vs 89.9).</li>
+<li><b>Asynchrony erases slow-device minorities.</b> With federated SPARE, WGA falls from 88.9
+to 10.3 when the slow clients hold the minority data, as ρ<sub>eff</sub> rises from 0.95 to
+0.988.</li>
+<li><b>Client-fair alone is not enough.</b> Rate correction without group inference stays at
+0.0; with federated SPARE it recovers 74.5 (1/rate scaling)
+and 87.7 (group-weighted cache, near central SPARE's 89.9).</li>
+</ol>
+
+<h2>4. Planned experiments (before the Dec 11 report)</h2>
+<ol>
+<li><b>Does ρ<sub>eff</sub> predict WGA?</b> Sweep slow factor (1–10×) and correlation (0.9–0.995); plot WGA vs
+ρ<sub>eff</sub>.</li>
+<li><b>Baselines:</b> FedBuff, FedStaleWeight, FedAU; a FedSRCVaR-style CVaR loss; GroupDRO with true labels (upper
+bound). <b>Placements:</b> Dirichlet group splits (α = 0.1, 1); 50 clients, 20% participation.</li>
+<li><b>Hogwild limit</b> (one SGD step per update); <b>privacy</b> of cluster counts (secure aggregation, DP noise);
+<b>stretch:</b> SpuCoAnimals. All with 3 seeds.</li>
+</ol>
+</body></html>
