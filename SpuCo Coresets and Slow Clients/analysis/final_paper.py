@@ -183,8 +183,49 @@ def e3():
               rows[:-1], "lllccccc")
 
 
+def main_table():
+    """Main-text Table 1: best-validation and final-checkpoint WGA, rho 0.99 / 5% and rho 0.95 / 2%."""
+    A = pd.concat([jl("results/taskA/train.jsonl")] + [jl(f"results/taskA/train_ctrl_s{s}.jsonl") for s in range(3)])
+    A = A[(A.warmup == 1) & (A.protocol == "equal_step")]
+    Cr = jl("results/central_refs.jsonl")
+    Cr = Cr[Cr.warmup == 1]
+    Ce = jl("results/central_refs.jsonl")
+    def cell(d):
+        return (pm(d.test_wga), pm(d.final_test_wga)) if len(d) else ("--", "--")
+    def ref(m, corr):
+        d = Ce[(Ce["corr"] == corr) & (Ce.method == m)]
+        d = d[d.warmup == (1 if (m == "spare" or corr == 0.99) else 2)]
+        return d
+    rows = []
+    for lab, m, dag in [("ERM, full data", "erm", ""), ("SPARE, full data", "spare", "")]:
+        r = [lab, "1\\%" if m == "erm" else "80\\%"]
+        for corr in (0.99, 0.95):
+            r += list(cell(ref(m, corr)))
+        rows.append(r)
+    spec = [("Random (unweighted)$^\\dagger$", "random"), ("CRAIG (unweighted)$^\\dagger$", "craig_unweighted"),
+            ("EPIC", "epic"), ("EPIC + SPARE", "epic+spare"), ("Random + SPARE", "random+spare"), ("CRAIG + SPARE", "craig+spare"),
+            "\\midrule", ("Quota, random picks (stratified)", "strat_random_equal"),
+            ("\\quad uniform weights (quota only)", "strat_random_equal_unw"), ("Quota, facility location (GC-FL)", "gcfl_equal"),
+            ("\\quad cell-uniform weights", "gcfl_equal_cellunif"), ("\\quad true groups (oracle)", "oracle_gcfl")]
+    D = jl("results/taskA/diagnostics.jsonl")
+    D = D[(D.tag == "final_w1") & (D["corr"] == 0.99) & (D.budget == 0.05)]
+    for it in spec:
+        if isinstance(it, str):
+            rows.append(it)
+            continue
+        lab, m = it
+        mass = A[(A["corr"] == 0.99) & (A.budget == 0.05) & (A.method == m)].minority_mass_weights
+        r = [lab, f"{100 * mass.mean():.0f}\\%" if len(mass) else "--"]
+        for corr, b in ((0.99, 0.05), (0.95, 0.02)):
+            r += list(cell(A[(A["corr"] == corr) & (A.budget == b) & (A.method == m)]))
+        rows.append(r)
+    tex_table("tab_main", ["Method", "mass", "best val.", "final", "best val.", "final"], rows, "lccccc",
+              groups="& ($\\rho$=.99) & \\multicolumn{2}{c}{WGA, $\\rho=0.99$, 5\\%} & \\multicolumn{2}{c}{WGA, $\\rho=0.95$, 2\\%} \\\\")
+
+
 if __name__ == "__main__":
     taskA()
+    main_table()
     e1()
     e2()
     taskB()

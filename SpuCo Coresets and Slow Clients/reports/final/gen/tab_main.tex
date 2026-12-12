@@ -1,0 +1,21 @@
+\begin{tabular}{lccccc}
+\toprule
+& ($\rho$=.99) & \multicolumn{2}{c}{WGA, $\rho=0.99$, 5\%} & \multicolumn{2}{c}{WGA, $\rho=0.95$, 2\%} \\
+Method & mass & best val. & final & best val. & final \\
+\midrule
+ERM, full data & 1\% & 0.0{\scriptsize\,$\pm$\,0.0} & 11.1{\scriptsize\,$\pm$\,4.7} & 76.6{\scriptsize\,$\pm$\,6.7} & 67.9{\scriptsize\,$\pm$\,10.0} \\
+SPARE, full data & 80\% & 68.2{\scriptsize\,$\pm$\,4.9} & 62.8{\scriptsize\,$\pm$\,6.2} & 86.8{\scriptsize\,$\pm$\,4.5} & 87.5{\scriptsize\,$\pm$\,2.8} \\
+Random (unweighted)$^\dagger$ & 1\% & 0.0{\scriptsize\,$\pm$\,0.0} & 0.0{\scriptsize\,$\pm$\,0.0} & -- & -- \\
+CRAIG (unweighted)$^\dagger$ & 9\% & 18.4{\scriptsize\,$\pm$\,24.9} & 24.3{\scriptsize\,$\pm$\,16.6} & -- & -- \\
+EPIC & 1\% & 0.0{\scriptsize\,$\pm$\,0.0} & 3.8{\scriptsize\,$\pm$\,6.7} & -- & -- \\
+EPIC + SPARE & 73\% & 19.4{\scriptsize\,$\pm$\,15.8} & 17.9{\scriptsize\,$\pm$\,18.9} & -- & -- \\
+Random + SPARE & 82\% & 0.3{\scriptsize\,$\pm$\,0.5} & 0.2{\scriptsize\,$\pm$\,0.5} & 1.0{\scriptsize\,$\pm$\,1.7} & 0.5{\scriptsize\,$\pm$\,0.9} \\
+CRAIG + SPARE & 80\% & 44.6{\scriptsize\,$\pm$\,10.0} & 42.7{\scriptsize\,$\pm$\,10.0} & 63.8{\scriptsize\,$\pm$\,3.5} & 64.1{\scriptsize\,$\pm$\,8.4} \\
+\midrule
+Quota, random picks (stratified) & 80\% & 72.2{\scriptsize\,$\pm$\,3.2} & 71.6{\scriptsize\,$\pm$\,3.6} & 79.1{\scriptsize\,$\pm$\,4.9} & 82.3{\scriptsize\,$\pm$\,1.0} \\
+\quad uniform weights (quota only) & 20\% & 66.5{\scriptsize\,$\pm$\,0.7} & 66.0{\scriptsize\,$\pm$\,3.5} & 79.5{\scriptsize\,$\pm$\,2.7} & 83.3{\scriptsize\,$\pm$\,0.3} \\
+Quota, facility location (GC-FL) & 80\% & 58.1{\scriptsize\,$\pm$\,7.9} & 55.2{\scriptsize\,$\pm$\,8.7} & 82.3{\scriptsize\,$\pm$\,1.0} & 82.3{\scriptsize\,$\pm$\,1.4} \\
+\quad cell-uniform weights & 80\% & 71.2{\scriptsize\,$\pm$\,4.1} & 73.4{\scriptsize\,$\pm$\,2.6} & 80.1{\scriptsize\,$\pm$\,3.5} & 83.2{\scriptsize\,$\pm$\,2.8} \\
+\quad true groups (oracle) & 80\% & 55.6{\scriptsize\,$\pm$\,7.8} & 54.3{\scriptsize\,$\pm$\,5.9} & 82.1{\scriptsize\,$\pm$\,3.7} & 83.3{\scriptsize\,$\pm$\,3.6} \\
+\bottomrule
+\end{tabular}

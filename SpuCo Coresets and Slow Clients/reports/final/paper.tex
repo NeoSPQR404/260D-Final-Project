@@ -37,32 +37,15 @@
 \vspace{-0.8em}
 \end{figure}
 
-\textbf{Training: the quota matches full-data SPARE with 1--5\% of the data} (Table~\ref{tab:main}, Figure~\ref{fig:budget}). At $\rho=0.99$, all SPARE-weighted subsets have the same ${\approx}80\%$ minority mass, but Random+SPARE spreads it over only 27 distinct minority examples and gets 0.3 WGA. CRAIG+SPARE covers 223 of them and gets 44.6. The quota covers all 483 and gets 72.2, on par with full-data SPARE (68.2), at every budget from 1\% to 20\%. Two ablations explain the ingredients:
+\textbf{Training: the quota matches full-data SPARE with 1--5\% of the data} (Table~\ref{tab:main}, Figure~\ref{fig:budget}). At $\rho=0.99$, all SPARE-weighted subsets have the same ${\approx}80\%$ minority mass, but Random+SPARE spreads it over only 27 distinct minority examples and gets 0.3 WGA. CRAIG+SPARE covers 223 of them and gets 44.6. The quota covers all 483 and gets 72.2, on par with full-data SPARE (68.2), at every budget from 1\% to 20\%. Without model selection the picture is the same: at the final checkpoint the quota keeps 71.6, against 62.8 for full-data SPARE. Two ablations explain the ingredients:
 \emph{Does selection alone debias?} With uniform weights the quota still reaches 66.5 at 0.2 mass, while a random 5\% subset (0.0) and unweighted CRAIG (18.4) do not. So the team hypothesis holds only for a quota over inferred groups: filtering majority examples \emph{at random} keeps the bias.
 \emph{Selection or weights?} GC-FL trails stratified random (58.1 vs 72.2). Keeping GC-FL's picks but giving them uniform within-cell weights closes the gap (71.2): facility location's medoid weights pile the majority mass onto a few typical images. Even facility location within the \emph{true} groups gives only 55.6. Facility location helps only when the budget binds ($\rho=0.95$, 2\%: 82.3 vs 79.1, a hint given the spread).
 
 \begin{table}[h]
-\centering\small
-\caption{Test WGA (\%), equal-step protocol. Mass = minority share of the training weight. $\rho=0.99$/5\%: 5 seeds (controls marked $^\dagger$: 3 seeds); $\rho=0.95$/2\%: 3 seeds.}
+\centering\footnotesize
+\caption{Test WGA (\%), equal-step protocol: at the best-validation-WGA checkpoint and at the final checkpoint (no model selection). Mass = minority share of the training weight at $\rho=0.99$/5\%. $\rho=0.99$/5\%: 5 seeds (controls marked $^\dagger$: 3 seeds); $\rho=0.95$/2\%: 3 seeds. Generated from \texttt{results/} by \texttt{analysis/final\_paper.py}.}
 \label{tab:main}
-\begin{tabular}{lccc}
-\toprule
-Method & mass ($\rho$=.99) & WGA, $\rho=0.99$, 5\% & WGA, $\rho=0.95$, 2\% \\
-\midrule
-ERM / SPARE, full data & 1\% / 80\% & 0.0 / 68.2 $\pm$ 4.9 & 76.6 $\pm$ 6.7 / 86.8 $\pm$ 4.5 \\
-Random (unweighted)$^\dagger$ & 1\% & 0.0 $\pm$ 0.0 & -- \\
-CRAIG (unweighted)$^\dagger$ & 9\% & 18.4 $\pm$ 24.9 & -- \\
-EPIC / EPIC + SPARE & 0.7\% / 70\% & 0.0 / 19.4 $\pm$ 15.8 & -- \\
-Random + SPARE & 80\% & 0.3 $\pm$ 0.5 & 1.0 $\pm$ 1.7 \\
-CRAIG + SPARE & 80\% & 44.6 $\pm$ 10.0 & 63.8 $\pm$ 3.5 \\
-\midrule
-Quota, random picks (stratified) & 80\% & \textbf{72.2 $\pm$ 3.2} & 79.1 $\pm$ 4.9 \\
-\quad uniform weights (quota only) & 20\% & 66.5 $\pm$ 0.7 & 79.5 $\pm$ 2.7 \\
-Quota, facility location (GC-FL) & 80\% & 58.1 $\pm$ 7.9 & \textbf{82.3 $\pm$ 1.0} \\
-\quad cell-uniform weights & 80\% & 71.2 $\pm$ 4.1 & 80.1 $\pm$ 3.5 \\
-\quad true groups (oracle) & 80\% & 55.6 $\pm$ 7.8 & 82.1 $\pm$ 3.7 \\
-\bottomrule
-\end{tabular}
+\input{gen/tab_main.tex}
 \vspace{-0.5em}
 \end{table}
 
